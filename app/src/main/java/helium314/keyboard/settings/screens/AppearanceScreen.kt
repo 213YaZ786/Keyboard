@@ -45,6 +45,7 @@ import androidx.core.content.edit
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.FoldableUtils
 import helium314.keyboard.settings.dialogs.ThreeButtonAlertDialog
+import helium314.keyboard.latin.ui.component.GlassSwitch
 
 @Composable
 fun AppearanceScreen(
@@ -58,6 +59,7 @@ fun AppearanceScreen(
     val dayNightMode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && prefs.getBoolean(Settings.PREF_THEME_DAY_NIGHT, Defaults.PREF_THEME_DAY_NIGHT)
     val items = listOf(
         R.string.settings_screen_theme,
+        SettingsWithoutKey.GLASS_EFFECTS, // Keyboard: the suite's switch, first of the theme
         Settings.PREF_THEME_STYLE,
         Settings.PREF_ICON_STYLE,
         Settings.PREF_ACCENT_SHIFTED_ICON,
@@ -103,6 +105,39 @@ fun AppearanceScreen(
 }
 
 fun createAppearanceSettings(context: Context) = listOf(
+    // Keyboard: the suite's "Glass effects" (Suite U19, U23): on, the style Glass and the settings in glass; off, the
+    // style Material and the settings in stock Material You (Theme reads the same preference, glassEffects). A switch as
+    // HeliBoard's SwitchPreference, whose value is the style, changed with the style list's own steps:
+    // https://github.com/HeliBorg/HeliBoard/blob/main/app/src/main/java/helium314/keyboard/settings/preferences/SwitchPreference.kt#SwitchPreference
+    // https://github.com/HeliBorg/HeliBoard/blob/main/app/src/main/java/helium314/keyboard/settings/screens/AppearanceScreen.kt#L106-L126
+    Setting(context, SettingsWithoutKey.GLASS_EFFECTS, R.string.glass_effects) { setting ->
+        val ctx = LocalContext.current
+        val prefs = ctx.prefs()
+        val b = (ctx.getActivity() as? SettingsActivity)?.prefChanged?.collectAsState()
+        if ((b?.value ?: 0) < 0)
+            Log.v("irrelevant", "stupid way to trigger recomposition on preference change")
+        val value = prefs.getString(Settings.PREF_THEME_STYLE, Defaults.PREF_THEME_STYLE) == KeyboardTheme.STYLE_GLASS
+        fun switched(newValue: Boolean) {
+            prefs.edit { putString(Settings.PREF_THEME_STYLE, if (newValue) KeyboardTheme.STYLE_GLASS else KeyboardTheme.STYLE_MATERIAL) }
+            // Glass and Material are both not Holo: the style list's step for a style other than Holo.
+            if (prefs.getString(Settings.PREF_THEME_COLORS, Defaults.PREF_THEME_COLORS) == KeyboardTheme.THEME_HOLO_WHITE)
+                prefs.edit { remove(Settings.PREF_THEME_COLORS) }
+            if (prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, Defaults.PREF_THEME_COLORS_NIGHT) == KeyboardTheme.THEME_HOLO_WHITE)
+                prefs.edit { remove(Settings.PREF_THEME_COLORS_NIGHT) }
+            KeyboardIconsSet.needsReload = true // only relevant for Settings.PREF_CUSTOM_ICON_NAMES
+            KeyboardSwitcher.getInstance().setThemeNeedsReload()
+        }
+        Preference(
+            name = setting.title,
+            onClick = { switched(!value) },
+            description = setting.description
+        ) {
+            GlassSwitch(
+                checked = value,
+                onCheckedChange = { switched(it) },
+            )
+        }
+    },
     Setting(context, Settings.PREF_THEME_STYLE, R.string.theme_style) { setting ->
         val ctx = LocalContext.current
         val prefs = ctx.prefs()

@@ -21,7 +21,7 @@ import kotlin.math.min
 
 /**
  * The long press panel of the Glass style: iOS's action callout, the bubble of the items joined by two curves
- * to the pressed key, in the same glass as GlassCalloutDrawable (whose fill, shadow and rim it uses).
+ * to the pressed key, in the same glass as GlassCalloutDrawable (whose fill it uses).
  *
  * Geometry ported from KeyboardKit 9.9.1 (MIT), Sources/KeyboardKit/Callouts:
  * Callouts+ActionCallout.swift (calloutBubble, calloutButton, the bubble overlapping nothing, the body hidden on a pad),

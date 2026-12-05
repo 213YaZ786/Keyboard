@@ -31,7 +31,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,7 +48,6 @@ import helium314.keyboard.latin.SystemBroadcastReceiver
 import helium314.keyboard.latin.ui.component.BoldButton
 import helium314.keyboard.latin.ui.component.LoadingMark
 import helium314.keyboard.latin.ui.component.SetupTile
-import helium314.keyboard.latin.ui.component.SetupTileDialog
 import helium314.keyboard.latin.ui.component.SetupTileGrid
 import helium314.keyboard.latin.ui.component.leftText
 import helium314.keyboard.latin.ui.component.requiredDone
@@ -138,8 +136,6 @@ fun rememberKeyboardSetupTiles(): List<SetupTile> {
 fun WelcomeWizard(reopened: Boolean, close: () -> Unit) {
     val ctx = LocalContext.current
     val steps = rememberKeyboardSetupTiles()
-    // The tile whose long press is open (its id), "" when none.
-    var explained by rememberSaveable { mutableStateOf("") }
     // both required tiles done = enabled and selected: the launcher icon goes (SystemBroadcastReceiver.hideAppIconOnceSetUp),
     // unless the user turned "Show app icon" on themselves
     val ready = steps.requiredDone()
@@ -153,12 +149,9 @@ fun WelcomeWizard(reopened: Boolean, close: () -> Unit) {
         contentColor = MaterialTheme.colorScheme.onBackground
     ) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
-            WelcomeContent(steps, reopened, close) { explained = it.id }
+            // The kit's tiles open no pane of text: a long press does what the tap does.
+            WelcomeContent(steps, reopened, close)
         }
-    }
-
-    steps.firstOrNull { it.id == explained }?.let { tile ->
-        SetupTileDialog(tile, onDismiss = { explained = "" })
     }
 }
 
@@ -170,7 +163,7 @@ fun WelcomeWizard(reopened: Boolean, close: () -> Unit) {
  * The icon at the top is Keyboard's LoadingMark, the keycap pressed and let go (running; the user, 2026-11-07).
  */
 @Composable
-internal fun WelcomeContent(tiles: List<SetupTile>, reopened: Boolean, onStart: () -> Unit, onExplain: (SetupTile) -> Unit = {}) {
+internal fun WelcomeContent(tiles: List<SetupTile>, reopened: Boolean, onStart: () -> Unit) {
     val steps = tiles
     val appName = stringResource(LocalContext.current.applicationInfo.labelRes)
     Column(
@@ -195,7 +188,7 @@ internal fun WelcomeContent(tiles: List<SetupTile>, reopened: Boolean, onStart: 
             Spacer(Modifier.height(8.dp))
             Text(steps.leftText(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
             Spacer(Modifier.height(24.dp))
-            SetupTileGrid(steps, onExplain)
+            SetupTileGrid(steps)
 
             Spacer(Modifier.height(32.dp))
             val ready = steps.requiredDone()

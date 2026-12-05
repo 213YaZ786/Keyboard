@@ -233,6 +233,8 @@
     <string name="delete_learned_words_message">The words learned from your typing will be deleted.</string>
     <string name="delete_learned_words_personal">Also the words of the personal dictionary</string>
     <string name="learned_words_deleted">Deleted</string>
+    <!-- Keyboard: Settings > Appearance, the suite's switch between glass and stock Material You -->
+    <string name="glass_effects">Glass effects</string>
     <!-- Keyboard: the stop button of dictation -->
     <string name="dictation_stop">Stop dictation</string>
     <!-- Keyboard: the bar's line when the mic has no recognizer to listen with, and its button (opens Store) -->

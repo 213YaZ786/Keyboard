@@ -149,8 +149,6 @@ public class KeyboardView extends View {
     private boolean mRestImageFailed = false;
     /** Keys drawn over the rest image in this frame */
     private final ArrayList<Key> mOverlayKeys = new ArrayList<>();
-    /** True while keys are drawn over the rest image: a glass key then leaves out its shadow, the image has it */
-    private boolean mDrawingOverlay = false;
     /** The glass body of an overlay key, cut out of the rest image */
     private final Path mBodyPath = new Path();
     /** The sparkle ripple of a pressed key (Glass style, main keyboard); null when off. Its keys are drawn over the rest image. */
@@ -372,9 +370,8 @@ public class KeyboardView extends View {
             canvas.drawBitmap(restBitmap, 0f, 0f, null);
         } else {
             // The pressed key is drawn whole over the image: its place in the image is cut out so that a
-            // translucent key background is not drawn twice. A glass key cuts only its body's rounded rect (its
-            // shadow and the ground around stay the image's, the key is then drawn without a second shadow);
-            // any other background cuts its rectangle.
+            // translucent key background is not drawn twice. A glass key cuts only its body's rounded rect (the
+            // ground around stays the image's); any other background cuts its rectangle.
             canvas.save();
             for (final Key key : mOverlayKeys) {
                 final int x = key.getDrawX() + getPaddingLeft() - mKeyBackgroundPadding.left;
@@ -396,13 +393,8 @@ public class KeyboardView extends View {
             }
             canvas.drawBitmap(restBitmap, 0f, 0f, null);
             canvas.restore();
-            mDrawingOverlay = true;
-            try {
-                for (final Key key : mOverlayKeys) {
-                    onDrawKey(key, canvas, mPaint);
-                }
-            } finally {
-                mDrawingOverlay = false;
+            for (final Key key : mOverlayKeys) {
+                onDrawKey(key, canvas, mPaint);
             }
         }
 
@@ -715,14 +707,11 @@ public class KeyboardView extends View {
             if (mKeyLight != null && !mDrawingRestImage) // the rest image is drawn without light
                 ((GlassKeyDrawable) background).setLit(litOf(key));
         }
-        // Keyboard: over the rest image a glass key leaves out its shadow (the image has it)
-        if (background instanceof GlassKeyDrawable && mDrawingOverlay) ((GlassKeyDrawable) background).setDrawShadow(false);
         canvas.translate(bgX, bgY);
         background.draw(canvas);
         canvas.translate(-bgX, -bgY);
         if (background instanceof GlassKeyDrawable) {
             ((GlassKeyDrawable) background).setLit(0f);
-            ((GlassKeyDrawable) background).setDrawShadow(true);
         }
     }
 

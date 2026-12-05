@@ -5,13 +5,11 @@ package helium314.keyboard.keyboard.internal
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.ColorFilter
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.graphics.RuntimeShader
-import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.util.Log
@@ -41,7 +39,8 @@ import kotlin.math.min
  * android.graphics.RuntimeShader set on a Paint
  * (https://developer.android.com/reference/android/graphics/RuntimeShader), the state handling is
  * Drawable.onStateChange (https://developer.android.com/reference/android/graphics/drawable/Drawable#onStateChange(int[])).
- * Below Android 13, or if the shader is refused, the key is a tinted pane with the same rim (rimBrush).
+ * Below Android 13, or if the shader is refused, the key is a tinted pane. No rim, bevel, specular or shadow
+ * (Suite U19, 2026-12-03), as GlassZoneNode.
  */
 class GlassKeyDrawable(private val look: GlassLook, private val kind: Kind, context: Context) : Drawable() {
 
@@ -93,12 +92,6 @@ class GlassKeyDrawable(private val look: GlassLook, private val kind: Kind, cont
     var lit = 0f
 
     /**
-     * False while KeyboardView draws the key over its rest image, which already holds the key's shadow; true otherwise.
-     * Like [lit], set by KeyboardView around one draw.
-     */
-    var drawShadow = true
-
-    /**
      * Keyboard: the glass body of a key in the bounds, the rounded rect [draw] fills (same radius), in the drawable's own
      * coordinates; false when the drawable is not a plain key (another shape, a panel). KeyboardView cuts it out of the rest
      * image. Source: Path.addRoundRect, https://developer.android.com/reference/android/graphics/Path#addRoundRect(float,%20float,%20float,%20float,%20float,%20float,%20android.graphics.Path.Direction)
@@ -114,8 +107,6 @@ class GlassKeyDrawable(private val look: GlassLook, private val kind: Kind, cont
     }
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val rect = RectF()
 
     private val normalTint = when (kind) {
@@ -223,8 +214,8 @@ class GlassKeyDrawable(private val look: GlassLook, private val kind: Kind, cont
         canvas.translate(bounds.left.toFloat() + dx, bounds.top.toFloat() + dy)
         rect.set(0f, 0f, w, h)
         var drawn = false
-        // Keyboard: quiet glass (look.quiet), GlassZoneNode.draw's quiet branch: one flat tint and the hairline rim, no
-        // shader, bevel, specular or shadow (drawPane); https://github.com/chrisbanes/haze/blob/main/haze-materials/src/commonMain/kotlin/dev/chrisbanes/haze/blur/materials/HazeMaterials.kt
+        // Keyboard: quiet glass (look.quiet), GlassZoneNode.draw's quiet branch: one flat tint, no shader, rim, bevel,
+        // specular or shadow (drawPane); https://github.com/chrisbanes/haze/blob/main/haze-materials/src/commonMain/kotlin/dev/chrisbanes/haze/blur/materials/HazeMaterials.kt
         if (!look.quiet && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !shaderFailed && window.width > 0f) {
             drawn = try {
                 drawGlass(canvas, w, h, radius, tint)
@@ -241,7 +232,7 @@ class GlassKeyDrawable(private val look: GlassLook, private val kind: Kind, cont
         originX = savedX; originY = savedY
     }
 
-    // Port of GlassZoneNode.zoneShader and the shadow in GlassZoneNode.draw (Modules glass/GlassZone.kt).
+    // Port of GlassZoneNode.zoneShader and GlassZoneNode.draw (Modules glass/GlassZone.kt).
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private fun drawGlass(canvas: Canvas, w: Float, h: Float, radius: Float, tint: Color) {
         val s = (shader as? RuntimeShader) ?: RuntimeShader(ZONE_AGSL).also { shader = it }
@@ -255,19 +246,14 @@ class GlassKeyDrawable(private val look: GlassLook, private val kind: Kind, cont
         s.setColorUniform("ground", look.ground.toArgb())
         s.setColorUniform("tint", tint.toArgb())
         setHalos(s, look, window)
-        // A soft shadow under the key, so it floats over the light (the glass is opaque over it).
-        shadowPaint.color = look.ground.toArgb()
-        // Keyboard: drawn again over the rest image, a key keeps the ground fill (opaque body) but not a second shadow
-        if (drawShadow) shadowPaint.setShadowLayer(10f * density, 0f, 3.5f * density, android.graphics.Color.argb(if (look.dark) 110 else 34, 0, 0, 0))
-        else shadowPaint.clearShadowLayer()
-        canvas.drawRoundRect(rect, radius, radius, shadowPaint)
+        // No shadow under the key since GlassZoneNode.draw lost its setShadowLayer (Suite U19, 2026-12-03).
         // The shader is set again on each draw: the paint then takes its new uniforms.
         paint.shader = s
         canvas.drawRoundRect(rect, radius, radius, paint)
         paint.shader = null
     }
 
-    // Port of the fallback in GlassZoneNode.draw: the tint, then rimBrush as a stroke of 1.2 dp (Modules glass/GlassZone.kt).
+    // Port of the fallback in GlassZoneNode.draw: the tint (Modules glass/GlassZone.kt).
     private fun drawPane(canvas: Canvas, w: Float, h: Float, radius: Float, tint: Color) {
         paint.shader = null
         if (look.quiet) {
@@ -283,13 +269,7 @@ class GlassKeyDrawable(private val look: GlassLook, private val kind: Kind, cont
         }
         paint.color = tint.toArgb()
         canvas.drawRoundRect(rect, radius, radius, paint)
-        val stroke = (if (look.quiet) QUIET_RIM_STROKE_DP else RIM_STROKE_DP) * density // GlassZoneNode.draw: quiet rim 1.4 dp
-        rimPaint.strokeWidth = stroke
-        rimPaint.shader = rimGradient(look, h) // Keyboard: the gradient moved to the companion, shared with GlassCalloutDrawable
-        val inset = stroke / 2f
-        rect.set(inset, inset, w - inset, h - inset)
-        canvas.drawRoundRect(rect, radius - inset, radius - inset, rimPaint)
-        rimPaint.shader = null
+        // No rim since GlassZoneNode.draw lost its rimBrush stroke (Suite U19, 2026-12-03): the tint alone.
     }
 
     companion object {
@@ -307,25 +287,6 @@ class GlassKeyDrawable(private val look: GlassLook, private val kind: Kind, cont
         /** Set once the shader failed, for every key (GlassZoneNode.shaderFailed). */
         @Volatile
         internal var shaderFailed = false // Keyboard: internal, GlassCalloutDrawable shares it
-
-        internal const val RIM_STROKE_DP = 1.2f
-
-        /** The hairline of the quiet glass: GlassZoneNode.draw's `Stroke(width = 1.4f * density)` when look.quiet. */
-        internal const val QUIET_RIM_STROKE_DP = 1.4f
-
-        /**
-         * rimBrush (Modules glass/GlassZone.kt, latin/ui/glass/GlassZone.kt in the app) as an
-         * android.graphics.LinearGradient (https://developer.android.com/reference/android/graphics/LinearGradient):
-         * Brush.verticalGradient(0 to strong, 0.3 to faint, 0.7 to faint, 1 to strong * 0.8) over [h] pixels,
-         * every alpha scaled by [strength] (1 for a key, a third for GlassCalloutDrawable's curves).
-         */
-        internal fun rimGradient(look: GlassLook, h: Float, strength: Float = 1f): LinearGradient {
-            val strongAlpha = if (look.dark) 0.20f else 0.30f
-            val strong = Color.White.copy(alpha = strongAlpha * strength).toArgb()
-            val faint = Color.White.copy(alpha = 0.03f * strength).toArgb()
-            val end = Color.White.copy(alpha = strongAlpha * 0.8f * strength).toArgb()
-            return LinearGradient(0f, 0f, 0f, h, intArrayOf(strong, faint, faint, end), floatArrayOf(0f, 0.3f, 0.7f, 1f), Shader.TileMode.CLAMP)
-        }
 
         /**
          * The glass for the phone's Material You colours, by day or by night.

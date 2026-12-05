@@ -40,7 +40,7 @@ import kotlin.math.min
  * Points are dp. The outline is one android.graphics.Path
  * (https://developer.android.com/reference/android/graphics/Path), its parts joined with Path.op;
  * the fill is GlassKeyDrawable.drawGlass (same ZONE_AGSL shader and uniforms) and, without
- * RuntimeShader, GlassKeyDrawable.drawPane (the tint, then the rim).
+ * RuntimeShader, GlassKeyDrawable.drawPane (the tint). No rim and no shadow (Suite U19, 2026-12-03).
  */
 open class GlassCalloutDrawable(private val look: GlassLook, context: Context) : Drawable() { // Keyboard: open, GlassActionCalloutDrawable shares the fill
     protected val density = context.resources.displayMetrics.density
@@ -57,8 +57,6 @@ open class GlassCalloutDrawable(private val look: GlassLook, context: Context) :
     private val box = RectF()
     protected var keyRadius = 0f
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
 
     /**
      * Builds the outline for a key of [keyW] x [keyH] pixels and returns the callout's bounding box in
@@ -129,7 +127,8 @@ open class GlassCalloutDrawable(private val look: GlassLook, context: Context) :
     @Deprecated("Deprecated in Java")
     override fun getOpacity() = PixelFormat.TRANSLUCENT
 
-    // The order of GlassKeyDrawable.draw: the shadow with the path, the glass, then the rim.
+    // The order of GlassKeyDrawable.draw: the ground under the path, then the glass. No rim and no shadow since
+    // GlassZoneNode.draw lost them (Suite U19, 2026-12-03): KeyboardKit's CalloutStyle shadow is left out with them.
     override fun draw(canvas: Canvas) {
         val w = bounds.width().toFloat()
         val h = bounds.height().toFloat()
@@ -138,23 +137,21 @@ open class GlassCalloutDrawable(private val look: GlassLook, context: Context) :
         canvas.save()
         canvas.translate(bounds.left.toFloat(), bounds.top.toFloat())
         if (look.quiet) {
-            // Keyboard: quiet glass, GlassZoneNode.draw's quiet branch (latin/ui/glass/GlassZone.kt): the flat tint and the
-            // hairline rim, no shader, no shadow. No blur of what lies behind in an IME window: the ground under the tint
+            // Keyboard: quiet glass, GlassZoneNode.draw's quiet branch (latin/ui/glass/GlassZone.kt): the flat tint, no
+            // shader. No blur of what lies behind in an IME window: the ground under the tint
             // hides the keys the bubble covers. https://github.com/chrisbanes/haze/blob/main/haze-materials/src/commonMain/kotlin/dev/chrisbanes/haze/blur/materials/HazeMaterials.kt
             paint.shader = null
             paint.color = look.ground.toArgb()
             canvas.drawPath(path, paint)
             paint.color = tint.toArgb()
             canvas.drawPath(path, paint)
-            stroke(canvas, h, 1f)
             canvas.restore()
             return
         }
-        // CalloutStyle.shadowColor (black 10 %) and shadowRadius (5), drawn before the glass; the ground under it
-        // so the callout is opaque over the keys beside it.
-        shadowPaint.color = look.ground.toArgb()
-        shadowPaint.setShadowLayer(SHADOW_RADIUS_DP * density, 0f, 0f, android.graphics.Color.argb(26, 0, 0, 0))
-        canvas.drawPath(path, shadowPaint)
+        // The ground under the glass, so the callout is opaque over the keys beside it.
+        paint.shader = null
+        paint.color = look.ground.toArgb()
+        canvas.drawPath(path, paint)
         var drawn = false
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !GlassKeyDrawable.shaderFailed) {
             drawn = try {
@@ -168,11 +165,10 @@ open class GlassCalloutDrawable(private val look: GlassLook, context: Context) :
             }
         }
         if (!drawn) {
-            // GlassKeyDrawable.drawPane: the tint, then the rim.
+            // GlassKeyDrawable.drawPane: the tint.
             paint.shader = null
             paint.color = tint.toArgb()
             canvas.drawPath(path, paint)
-            stroke(canvas, h, 1f)
         }
         canvas.restore()
     }
@@ -198,16 +194,6 @@ open class GlassCalloutDrawable(private val look: GlassLook, context: Context) :
         paint.shader = s
         canvas.drawPath(path, paint)
         paint.shader = null
-        // The rim at a third of its strength, so the curves get a soft edge too.
-        stroke(canvas, h, 1f / 3f)
-    }
-
-    // GlassKeyDrawable.drawPane's rim (rimGradient) as a stroke along the outline.
-    private fun stroke(canvas: Canvas, h: Float, strength: Float) {
-        rimPaint.strokeWidth = (if (look.quiet) GlassKeyDrawable.QUIET_RIM_STROKE_DP else GlassKeyDrawable.RIM_STROKE_DP) * density
-        rimPaint.shader = GlassKeyDrawable.rimGradient(look, h, strength)
-        canvas.drawPath(path, rimPaint)
-        rimPaint.shader = null
     }
 
     // Path.op(UNION): https://developer.android.com/reference/android/graphics/Path#op(android.graphics.Path,%20android.graphics.Path.Op)
@@ -248,9 +234,6 @@ open class GlassCalloutDrawable(private val look: GlassLook, context: Context) :
 
         /** CalloutStyle.inputItemMinSize: height 55. */
         private const val MIN_HEIGHT_DP = 55f
-
-        /** CalloutStyle.shadowRadius: 5. */
-        private const val SHADOW_RADIUS_DP = 5f
 
         /** CalloutStyle.inputItemFont: largeTitle, 34 pt on iOS, light (weight 300). */
         const val TEXT_SIZE_SP = 34f
