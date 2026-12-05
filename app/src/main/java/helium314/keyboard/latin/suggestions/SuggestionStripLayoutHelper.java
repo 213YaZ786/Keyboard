@@ -79,8 +79,10 @@ final class SuggestionStripLayoutHelper {
     private final ArrayList<View> mDividerViews;
     private final ArrayList<TextView> mDebugInfoViews;
 
-    // Keyboard: the Glass style, the colours and the pill of the autocorrect word per position in the strip
+    // Keyboard: the Glass style, the colours and the pill of the autocorrect word per position in the strip; our layout
+    // (Glass and Rounded, KeyboardTheme.isOwnLayout): three equal slots, no dividers, no "more suggestions" dots
     private final boolean mGlass;
+    private final boolean mOwnLayout;
     private final Colors mColors;
     private final GlassKeyDrawable[] mPills;
     private final int mColorValidTypedWord;
@@ -140,6 +142,7 @@ final class SuggestionStripLayoutHelper {
         // KeyboardKit 9.9.1) and the autocorrect word is told by its glass pill
         mColors = colors;
         mGlass = KeyboardTheme.STYLE_GLASS.equals(colors.getThemeStyle());
+        mOwnLayout = KeyboardTheme.isOwnLayout(colors.getThemeStyle());
         mPills = new GlassKeyDrawable[wordViews.size()];
         final int keyText = colors.get(ColorType.KEY_TEXT);
         mColorValidTypedWord = mGlass ? keyText : colors.get(ColorType.SUGGESTION_VALID_WORD);
@@ -410,8 +413,8 @@ final class SuggestionStripLayoutHelper {
         @SuppressWarnings("unused")
         int x = 0;
         for (int positionInStrip = 0; positionInStrip < countInStrip; positionInStrip++) {
-            // Keyboard: no divider between the suggestions in the Glass style, as Gboard's strip
-            if (positionInStrip != 0 && !mGlass) {
+            // Keyboard: no divider between the suggestions in our layout, as Gboard's strip
+            if (positionInStrip != 0 && !mOwnLayout) {
                 final View divider = mDividerViews.get(positionInStrip);
                 // Add divider if this isn't the left most suggestion in suggestions strip.
                 addDivider(stripView, divider);
@@ -450,8 +453,8 @@ final class SuggestionStripLayoutHelper {
     private TextView layoutWord(final Context context, final int positionInStrip, final int width) {
         final TextView wordView = mWordViews.get(positionInStrip);
         final CharSequence word = wordView.getText();
-        // Keyboard: no "more suggestions" dots in the Glass style (iOS and Gboard show none)
-        if (!mGlass && positionInStrip == mCenterPositionInStrip && mMoreSuggestionsAvailable) {
+        // Keyboard: no "more suggestions" dots in our layout (iOS and Gboard show none)
+        if (!mOwnLayout && positionInStrip == mCenterPositionInStrip && mMoreSuggestionsAvailable) {
             // TODO: This "more suggestions hint" should have a nicely designed icon.
             wordView.setCompoundDrawablesWithIntrinsicBounds(null, null, null, mMoreSuggestionsHint);
             // HACK: Align with other TextViews that have no compound drawables.
@@ -494,13 +497,13 @@ final class SuggestionStripLayoutHelper {
 
     private int getSuggestionWidth(final int positionInStrip, final int maxWidth) {
         final int paddings = mPadding * mSuggestionsCountInStrip;
-        final int dividers = mGlass ? 0 : mDividerWidth * (mSuggestionsCountInStrip - 1);
+        final int dividers = mOwnLayout ? 0 : mDividerWidth * (mSuggestionsCountInStrip - 1);
         final int availableWidth = maxWidth - paddings - dividers;
         return (int)(availableWidth * getSuggestionWeight(positionInStrip));
     }
 
     private float getSuggestionWeight(final int positionInStrip) {
-        if (mGlass) return 1.0f / mSuggestionsCountInStrip; // Keyboard: three equal slots, as Gboard's and iOS's bars
+        if (mOwnLayout) return 1.0f / mSuggestionsCountInStrip; // Keyboard: three equal slots, as Gboard's and iOS's bars
         if (positionInStrip == mCenterPositionInStrip) {
             return mCenterSuggestionWeight;
         }
@@ -555,7 +558,7 @@ final class SuggestionStripLayoutHelper {
             final PunctuationSuggestions punctuationSuggestions, final ViewGroup stripView) {
         final int countInStrip = Math.min(punctuationSuggestions.size(), PUNCTUATIONS_IN_STRIP);
         for (int positionInStrip = 0; positionInStrip < countInStrip; positionInStrip++) {
-            if (positionInStrip != 0 && !mGlass) { // Keyboard: no divider in the Glass style
+            if (positionInStrip != 0 && !mOwnLayout) { // Keyboard: no divider in our layout
                 // Add divider if this isn't the left most suggestion in suggestions strip.
                 addDivider(stripView, mDividerViews.get(positionInStrip));
             }

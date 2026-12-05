@@ -28,6 +28,7 @@ import helium314.keyboard.keyboard.internal.GlassCalloutItemDrawable
 import helium314.keyboard.keyboard.internal.GlassGroundDrawable
 import helium314.keyboard.keyboard.internal.GlassKeyDrawable
 import helium314.keyboard.keyboard.KeyboardTheme.Companion.STYLE_MATERIAL
+import helium314.keyboard.keyboard.KeyboardTheme.Companion.isOwnLayout
 import helium314.keyboard.latin.common.ColorType.*
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.utils.adjustLuminosityAndKeepAlpha
@@ -270,7 +271,9 @@ class DynamicColors(context: Context, override val themeStyle: String, override 
                 pressedStateList(accent, Color.WHITE)
             }
 
-        val stripBackground = if (keyboardBackground == null && !hasKeyBorders) {
+        // Keyboard: our layout (Glass and Rounded, isOwnLayout) has no band: the strip's views clear at rest, as HeliBoard
+        // draws them over a background image or with key borders
+        val stripBackground = if (keyboardBackground == null && !hasKeyBorders && !isOwnLayout(themeStyle)) {
             if (isDarkColor(background)) 0x16ffffff else 0x11000000
         } else {
             Color.TRANSPARENT
@@ -491,7 +494,8 @@ class DefaultColors (
 
         val stripBackground: Int
         val pressedStripElementBackground: Int
-        if (keyboardBackground != null || (themeStyle == STYLE_HOLO && hasKeyBorders)) {
+        // Keyboard: no band in our layout (isOwnLayout), the strip's views clear at rest as over a background image
+        if (keyboardBackground != null || isOwnLayout(themeStyle) || (themeStyle == STYLE_HOLO && hasKeyBorders)) {
             stripBackground = Color.TRANSPARENT
             pressedStripElementBackground = if (isDarkColor(background)) 0x22ffffff // assume background is similar to the background color
                 else 0x11000000
@@ -639,7 +643,11 @@ class AllColors(private val colorMap: EnumMap<ColorType, Int>, override val them
     override fun get(color: ColorType): Int = colorMap[color] ?: color.default()
 
     override fun setColor(drawable: Drawable, color: ColorType) {
-        val colorStateList = stateListMap.getOrPut(color) { pressedStateList(brightenOrDarken(get(color), true), get(color)) }
+        val colorStateList = stateListMap.getOrPut(color) {
+            // Keyboard: no band in our layout (isOwnLayout), the strip's views clear at rest as DefaultColors' over a background image
+            if (color == STRIP_BACKGROUND && isOwnLayout(themeStyle)) pressedStateList(brightenOrDarken(get(color), true), Color.TRANSPARENT)
+            else pressedStateList(brightenOrDarken(get(color), true), get(color))
+        }
         DrawableCompat.setTintMode(drawable, PorterDuff.Mode.MULTIPLY)
         DrawableCompat.setTintList(drawable, colorStateList)
     }

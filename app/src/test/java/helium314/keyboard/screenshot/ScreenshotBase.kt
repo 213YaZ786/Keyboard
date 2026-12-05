@@ -183,11 +183,11 @@ abstract class ScreenshotBase {
         settle(held)
     }
 
-    /** Settings' Glass effects as the switch sets it: the style Material when off, the default (Glass) when on. */
+    /** Settings' Glass effects as the switch sets it: the style Rounded when off, the default (Glass) when on. */
     protected fun glassOff(off: Boolean) {
         val prefs = compose.activity.prefs()
         prefs.edit(commit = true) {
-            if (off) putString(Settings.PREF_THEME_STYLE, KeyboardTheme.STYLE_MATERIAL) else remove(Settings.PREF_THEME_STYLE)
+            if (off) putString(Settings.PREF_THEME_STYLE, KeyboardTheme.STYLE_ROUNDED) else remove(Settings.PREF_THEME_STYLE)
         }
     }
 

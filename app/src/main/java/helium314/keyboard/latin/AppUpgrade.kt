@@ -126,6 +126,18 @@ private object AppUpgrade {
         if (oldUpstream < UPSTREAM_VERSION_CODE)
             upgradeFromUpstream(context, oldUpstream)
         upgradeToolbarPrefs(prefs)
+        // Keyboard: the style list is gone, Settings' Glass effects writes Glass or Rounded (KeyboardTheme.isOwnLayout): a
+        // Material or Holo style stored before (or restored from a backup) becomes Rounded, as the switch writes it when off,
+        // with the style list's own step for a style other than Holo (the Holo white colours dropped). Written as the
+        // ladder's other steps rewrite a stored value (prefs.getString, then prefs.edit with putString or remove).
+        val oldStyle = prefs.getString(Settings.PREF_THEME_STYLE, null)
+        if (oldStyle == KeyboardTheme.STYLE_MATERIAL || oldStyle == KeyboardTheme.STYLE_HOLO) {
+            prefs.edit { putString(Settings.PREF_THEME_STYLE, KeyboardTheme.STYLE_ROUNDED) }
+            if (prefs.getString(Settings.PREF_THEME_COLORS, Defaults.PREF_THEME_COLORS) == KeyboardTheme.THEME_HOLO_WHITE)
+                prefs.edit { remove(Settings.PREF_THEME_COLORS) }
+            if (prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, Defaults.PREF_THEME_COLORS_NIGHT) == KeyboardTheme.THEME_HOLO_WHITE)
+                prefs.edit { remove(Settings.PREF_THEME_COLORS_NIGHT) }
+        }
         LayoutUtilsCustom.onLayoutFileChanged() // just to be sure
         prefs.edit {
             putInt(Settings.PREF_VERSION_CODE, BuildConfig.VERSION_CODE)

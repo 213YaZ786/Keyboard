@@ -285,9 +285,9 @@ public final class EmojiPalettesView extends LinearLayout
         mEmojiCategoryPageIndicatorView = findViewById(R.id.emoji_category_page_id_view);
         mEmojiLayoutParams.setCategoryPageIdViewProperties(mEmojiCategoryPageIndicatorView);
         setCurrentCategory(mEmojiCategory.getCurrentCategory(), true);
-        // Keyboard: Glass has no band, so the page indicator has none either
+        // Keyboard: our layout (Glass and Rounded) has no band, so the page indicator has none either
         mEmojiCategoryPageIndicatorView.setColors(mColors.get(ColorType.EMOJI_CATEGORY_SELECTED),
-                KeyboardTheme.STYLE_GLASS.equals(mColors.getThemeStyle()) ? android.graphics.Color.TRANSPARENT : mColors.get(ColorType.STRIP_BACKGROUND));
+                KeyboardTheme.isOwnLayout(mColors.getThemeStyle()) ? android.graphics.Color.TRANSPARENT : mColors.get(ColorType.STRIP_BACKGROUND));
         initialized = true;
     }
 

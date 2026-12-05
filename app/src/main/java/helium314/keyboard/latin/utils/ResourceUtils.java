@@ -63,19 +63,19 @@ public final class ResourceUtils {
 
     /**
      * Keyboard: the height of the bar above the keys. HeliBoard's is the dimen config_suggestions_strip_height, which
-     * its resource qualifiers (tablet, landscape) set; in the Glass style it is iOS's ToolbarStyle.height, 48 where
-     * HeliBoard's base is 40 (KeyboardKit 9.9.1, Autocomplete+Toolbar.swift,
+     * its resource qualifiers (tablet, landscape) set; in our layout (Glass and Rounded, KeyboardTheme.isOwnLayout) it is
+     * iOS's ToolbarStyle.height, 48 where HeliBoard's base is 40 (KeyboardKit 9.9.1, Autocomplete+Toolbar.swift,
      * https://github.com/KeyboardKit/KeyboardKit/blob/9.9.1/Sources/KeyboardKit/Autocomplete/Autocomplete%2BToolbar.swift):
      * every qualifier gets the same 8 dp more. Resources.getDimension:
      * https://developer.android.com/reference/android/content/res/Resources#getDimension(int)
      */
     public static int getSuggestionStripHeight(final Resources res) {
         final int height = (int) res.getDimension(R.dimen.config_suggestions_strip_height);
-        if (!KeyboardTheme.STYLE_GLASS.equals(Settings.getValues().mColors.getThemeStyle())) return height;
+        if (!KeyboardTheme.isOwnLayout(Settings.getValues().mColors.getThemeStyle())) return height;
         return height + Math.round(8f * res.getDisplayMetrics().density);
     }
 
-    /** Keyboard: the round tool button of the Glass bar, the bar's height less its padding twice, at most 40 dp (GlassKeyDrawable). */
+    /** Keyboard: the round tool button of our bar, the bar's height less its padding twice, at most 40 dp (GlassKeyDrawable). */
     public static int getStripButtonSize(final Resources res) {
         final float density = res.getDisplayMetrics().density;
         return Math.round(Math.min(getSuggestionStripHeight(res) - 8f * density, 40f * density));

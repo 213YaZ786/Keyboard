@@ -574,8 +574,8 @@ public final class KeyboardSwitcher {
         mEmojiTabStripView = mCurrentInputView.findViewById(R.id.emoji_tab_strip);
         mClipboardStripView = mCurrentInputView.findViewById(R.id.clipboard_strip);
         mClipboardStripScrollView = mCurrentInputView.findViewById(R.id.clipboard_strip_scroll_view);
-        if (KeyboardTheme.STYLE_GLASS.equals(Settings.getValues().mColors.getThemeStyle())) {
-            // Keyboard: no band above the emoji and clipboard views either, the frame's ground shows
+        if (KeyboardTheme.isOwnLayout(Settings.getValues().mColors.getThemeStyle())) {
+            // Keyboard: our layout (Glass and Rounded) has no band above the emoji and clipboard views either, the frame's ground shows
             mEmojiTabStripView.setBackground(null);
             mClipboardStripScrollView.setBackground(null);
             mClipboardStripScrollView.setFillViewport(true); // the clipboard tools share the width

@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.isToggleable
@@ -28,6 +29,7 @@ import helium314.keyboard.settings.screens.AppearanceScreen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -77,10 +79,11 @@ class GlassEffectsTest {
             assertNotNull(look)
             compose.onAllNodes(isToggleable()).onFirst().assertIsOn()
 
-            // Off: the keyboard in Material You, the settings without glass.
+            // Off: the keyboard in Rounded, our layout without glass (Material You's keys), the settings without glass.
             compose.onAllNodesWithText("Glass effects").onFirst().performClick()
             compose.waitForIdle()
-            assertEquals(KeyboardTheme.STYLE_MATERIAL, prefs.getString(Settings.PREF_THEME_STYLE, null))
+            assertEquals(KeyboardTheme.STYLE_ROUNDED, prefs.getString(Settings.PREF_THEME_STYLE, null))
+            assertTrue(KeyboardTheme.isOwnLayout(prefs.getString(Settings.PREF_THEME_STYLE, null)!!))
             assertNull(look)
             compose.onAllNodes(isToggleable()).onFirst().assertIsOff()
 
@@ -90,6 +93,21 @@ class GlassEffectsTest {
             assertEquals(KeyboardTheme.STYLE_GLASS, prefs.getString(Settings.PREF_THEME_STYLE, null))
             assertNotNull(look)
             compose.onAllNodes(isToggleable()).onFirst().assertIsOn()
+
+            // A style stored before the switch (HeliBoard's Material, from the style list or a backup) reads as off.
+            prefs.edit(commit = true) { putString(Settings.PREF_THEME_STYLE, KeyboardTheme.STYLE_MATERIAL) }
+            compose.waitForIdle()
+            assertNull(look)
+            compose.onAllNodes(isToggleable()).onFirst().assertIsOff()
+            // and the switch turns it on
+            compose.onAllNodesWithText("Glass effects").onFirst().performClick()
+            compose.waitForIdle()
+            assertEquals(KeyboardTheme.STYLE_GLASS, prefs.getString(Settings.PREF_THEME_STYLE, null))
+            compose.onAllNodes(isToggleable()).onFirst().assertIsOn()
+
+            // The style list is gone: Appearance shows no "Style" row, the icon style stays.
+            compose.onAllNodesWithText("Style").assertCountEquals(0)
+            compose.onAllNodesWithText("Icon style").onFirst().assertExists()
         } finally {
             prefs.unregisterOnSharedPreferenceChangeListener(listener)
             prefs.edit(commit = true) { remove(Settings.PREF_THEME_STYLE) }

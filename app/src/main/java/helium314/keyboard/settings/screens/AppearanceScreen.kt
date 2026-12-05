@@ -59,8 +59,7 @@ fun AppearanceScreen(
     val dayNightMode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && prefs.getBoolean(Settings.PREF_THEME_DAY_NIGHT, Defaults.PREF_THEME_DAY_NIGHT)
     val items = listOf(
         R.string.settings_screen_theme,
-        SettingsWithoutKey.GLASS_EFFECTS, // Keyboard: the suite's switch, first of the theme
-        Settings.PREF_THEME_STYLE,
+        SettingsWithoutKey.GLASS_EFFECTS, // Keyboard: the suite's switch, first of the theme, in place of the style list
         Settings.PREF_ICON_STYLE,
         Settings.PREF_ACCENT_SHIFTED_ICON,
         Settings.PREF_CUSTOM_ICON_NAMES,
@@ -106,10 +105,12 @@ fun AppearanceScreen(
 
 fun createAppearanceSettings(context: Context) = listOf(
     // Keyboard: the suite's "Glass effects" (Suite U19, U23): on, the style Glass and the settings in glass; off, the
-    // style Material and the settings in stock Material You (Theme reads the same preference, glassEffects). A switch as
+    // style Rounded (our layout too, KeyboardTheme.isOwnLayout, in HeliBoard's Material You keys) and the settings in stock
+    // Material You (Theme reads the same preference, glassEffects); any style but Glass reads as off. A switch as
     // HeliBoard's SwitchPreference, whose value is the style, changed with the style list's own steps:
     // https://github.com/HeliBorg/HeliBoard/blob/main/app/src/main/java/helium314/keyboard/settings/preferences/SwitchPreference.kt#SwitchPreference
     // https://github.com/HeliBorg/HeliBoard/blob/main/app/src/main/java/helium314/keyboard/settings/screens/AppearanceScreen.kt#L106-L126
+    // not ported: the style list itself (HeliBoard's Setting of Settings.PREF_THEME_STYLE), the switch sets the style
     Setting(context, SettingsWithoutKey.GLASS_EFFECTS, R.string.glass_effects) { setting ->
         val ctx = LocalContext.current
         val prefs = ctx.prefs()
@@ -118,8 +119,8 @@ fun createAppearanceSettings(context: Context) = listOf(
             Log.v("irrelevant", "stupid way to trigger recomposition on preference change")
         val value = prefs.getString(Settings.PREF_THEME_STYLE, Defaults.PREF_THEME_STYLE) == KeyboardTheme.STYLE_GLASS
         fun switched(newValue: Boolean) {
-            prefs.edit { putString(Settings.PREF_THEME_STYLE, if (newValue) KeyboardTheme.STYLE_GLASS else KeyboardTheme.STYLE_MATERIAL) }
-            // Glass and Material are both not Holo: the style list's step for a style other than Holo.
+            prefs.edit { putString(Settings.PREF_THEME_STYLE, if (newValue) KeyboardTheme.STYLE_GLASS else KeyboardTheme.STYLE_ROUNDED) }
+            // Glass and Rounded are both not Holo: the style list's step for a style other than Holo.
             if (prefs.getString(Settings.PREF_THEME_COLORS, Defaults.PREF_THEME_COLORS) == KeyboardTheme.THEME_HOLO_WHITE)
                 prefs.edit { remove(Settings.PREF_THEME_COLORS) }
             if (prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, Defaults.PREF_THEME_COLORS_NIGHT) == KeyboardTheme.THEME_HOLO_WHITE)
@@ -136,27 +137,6 @@ fun createAppearanceSettings(context: Context) = listOf(
                 checked = value,
                 onCheckedChange = { switched(it) },
             )
-        }
-    },
-    Setting(context, Settings.PREF_THEME_STYLE, R.string.theme_style) { setting ->
-        val ctx = LocalContext.current
-        val prefs = ctx.prefs()
-        val items = KeyboardTheme.STYLES.map {
-            it.getStringResourceOrName("style_name_", ctx) to it
-        }
-        ListPreference(
-            setting,
-            items,
-            Defaults.PREF_THEME_STYLE
-        ) {
-            if (it != KeyboardTheme.STYLE_HOLO) {
-                if (prefs.getString(Settings.PREF_THEME_COLORS, Defaults.PREF_THEME_COLORS) == KeyboardTheme.THEME_HOLO_WHITE)
-                    prefs.edit { remove(Settings.PREF_THEME_COLORS) }
-                if (prefs.getString(Settings.PREF_THEME_COLORS_NIGHT, Defaults.PREF_THEME_COLORS_NIGHT) == KeyboardTheme.THEME_HOLO_WHITE)
-                    prefs.edit { remove(Settings.PREF_THEME_COLORS_NIGHT) }
-            }
-            KeyboardIconsSet.needsReload = true // only relevant for Settings.PREF_CUSTOM_ICON_NAMES
-            KeyboardSwitcher.getInstance().setThemeNeedsReload()
         }
     },
     Setting(context, Settings.PREF_ICON_STYLE, R.string.icon_style) { setting ->

@@ -42,12 +42,14 @@ class ClipboardAdapter(
     var itemTextSize = 0f
     var thumbnailSidePx = 0 // Keyboard: the width of a column, set by the history view
 
-    // Keyboard: the Glass style shows cards under the headers "Pinned" and "Recent", as FlorisBoard's
+    // Keyboard: our layout (Glass and Rounded, KeyboardTheme.isOwnLayout) shows cards under the headers "Pinned" and "Recent", as FlorisBoard's
     // ClipboardInputLayout.kt (HistoryMainView: clipboardItems, ClipCategoryTitle, StaggeredGridItemSpan.FullLine,
     // https://github.com/florisboard/florisboard/blob/main/app/src/main/kotlin/dev/patrickgold/florisboard/ime/clipboard/ClipboardInputLayout.kt).
     // rows holds, for each position, the index of the entry or HEADER_PINNED / HEADER_RECENT; it is built again
     // after every change of the data (the adapter's own observer below), which the view reports with notifyDataSetChanged.
-    val glass = Settings.getValues().mColors.themeStyle == KeyboardTheme.STYLE_GLASS
+    // The cards are glass in Glass, HeliBoard's key background in Rounded.
+    val ownLayout = KeyboardTheme.isOwnLayout(Settings.getValues().mColors.themeStyle)
+    private val glass = Settings.getValues().mColors.themeStyle == KeyboardTheme.STYLE_GLASS
     private var rows = IntArray(0)
     private var rowsDirty = true
 
@@ -76,20 +78,20 @@ class ClipboardAdapter(
 
     /** The index of the entry shown at [position] in the history, -1 for a header. */
     fun dataIndex(position: Int): Int {
-        if (!glass) return position
+        if (!ownLayout) return position
         updateRows()
         return rows.getOrElse(position) { -1 }.coerceAtLeast(-1)
     }
 
     /** The position to scroll to for the entry [index] of the history: its header when it is the first of its group. */
     fun scrollPositionOf(index: Int): Int {
-        if (!glass) return index
+        if (!ownLayout) return index
         updateRows()
         val position = rows.indexOf(index)
         return if (position > 0 && rows[position - 1] < 0) position - 1 else maxOf(position, 0)
     }
 
-    override fun getItemViewType(position: Int) = if (glass && dataIndex(position) < 0) TYPE_HEADER else TYPE_ENTRY
+    override fun getItemViewType(position: Int) = if (ownLayout && dataIndex(position) < 0) TYPE_HEADER else TYPE_ENTRY
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         if (viewType == TYPE_HEADER) return HeaderHolder(createHeader(parent))
@@ -133,7 +135,7 @@ class ClipboardAdapter(
     private fun getItem(position: Int) = clipboardHistoryManager?.getHistoryEntry(position)
 
     override fun getItemCount(): Int {
-        if (!glass) return clipboardHistoryManager?.getHistorySize() ?: 0
+        if (!ownLayout) return clipboardHistoryManager?.getHistorySize() ?: 0
         updateRows()
         return rows.size
     }
@@ -170,7 +172,7 @@ class ClipboardAdapter(
             clipboardLayoutParams.setItemProperties(view)
             val colors = Settings.getValues().mColors
             colors.setColor(pinnedIconView, ColorType.CLIPBOARD_PIN)
-            if (glass) makeCard(view, colors)
+            if (ownLayout) makeCard(view, colors)
         }
 
         // Keyboard: the job decoding this card's picture, cancelled when the card is bound to another entry
@@ -243,10 +245,11 @@ class ClipboardAdapter(
         // Keyboard: the clipboard-item of FlorisBoard's stylesheet
         // (https://github.com/florisboard/florisboard/blob/main/app/src/main/assets/extensions/org.florisboard.themes/stylesheets/floris_day.json):
         // a glass pane (Kind.LETTER) with the corner of its shape, rounded-corner(12dp), margin 4 dp, padding 12 dp above
-        // and below and 8 dp at the sides for a text, 14 sp, at most 10 lines with an ellipsis (text-max-lines, text-overflow)
+        // and below and 8 dp at the sides for a text, 14 sp, at most 10 lines with an ellipsis (text-max-lines, text-overflow);
+        // in Rounded the card keeps HeliBoard's key background (set in init), the rest is the same
         private fun makeCard(view: View, colors: Colors) {
             val density = view.resources.displayMetrics.density
-            view.background = GlassKeyDrawable.forCard(view.context, colors, view)
+            if (glass) view.background = GlassKeyDrawable.forCard(view.context, colors, view)
             view.setPadding((8 * density).toInt(), (12 * density).toInt(), (8 * density).toInt(), (12 * density).toInt())
             (view.layoutParams as ViewGroup.MarginLayoutParams).setMargins((4 * density).toInt(), (4 * density).toInt(), (4 * density).toInt(), (4 * density).toInt())
             contentTextView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)

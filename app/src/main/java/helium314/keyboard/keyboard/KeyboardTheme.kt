@@ -128,6 +128,19 @@ private constructor(val themeId: Int, @JvmField val mStyleId: Int) {
             return KEYBOARD_THEMES.firstOrNull { it.themeId == matchingId } ?: KEYBOARD_THEMES[DEFAULT_THEME_ID]
         }
 
+        /**
+         * Keyboard: whether the [style] lays the keyboard out as ours (the bar without a band, iOS's three slots with the
+         * mic at the right end, the clipboard's cards): Glass, and Rounded, the style Settings' Glass effects writes when
+         * off, so the switch changes the look only (Suite U23). The styles grouped as getKeyboardTheme's when groups them
+         * (STYLE_ROUNDED with STYLE_GLASS on the Rounded base); Material and Holo keep HeliBoard's layout.
+         * https://github.com/HeliBorg/HeliBoard/blob/main/app/src/main/java/helium314/keyboard/keyboard/KeyboardTheme.kt#getKeyboardTheme
+         */
+        @JvmStatic
+        fun isOwnLayout(style: String) = when (style) {
+            STYLE_ROUNDED, STYLE_GLASS -> true
+            else -> false
+        }
+
         fun getThemeActionAndEmojiKeyLabelFlags(themeId: Int): Int {
             return if (themeId == THEME_ID_LXX_BASE || themeId == THEME_ID_ROUNDED_BASE) Key.LABEL_FLAGS_KEEP_BACKGROUND_ASPECT_RATIO else 0
         }

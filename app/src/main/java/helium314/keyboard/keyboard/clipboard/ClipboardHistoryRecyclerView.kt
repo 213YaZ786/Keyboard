@@ -65,7 +65,7 @@ class ClipboardHistoryRecyclerView @JvmOverloads constructor(
                 return
             }
             manager.removeEntry(index)
-            if ((adapter as? ClipboardAdapter)?.glass == true) adapter?.notifyDataSetChanged() // the headers change too
+            if ((adapter as? ClipboardAdapter)?.ownLayout == true) adapter?.notifyDataSetChanged() // the headers change too
             else adapter?.notifyItemRemoved(viewHolder.absoluteAdapterPosition)
         }
 

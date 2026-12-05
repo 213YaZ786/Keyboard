@@ -38,6 +38,7 @@ import androidx.core.view.isVisible
 import helium314.keyboard.event.HapticEvent
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.keyboard.KeyboardTheme.Companion.STYLE_GLASS
+import helium314.keyboard.keyboard.KeyboardTheme.Companion.isOwnLayout
 import helium314.keyboard.keyboard.internal.GlassKeyDrawable
 import helium314.keyboard.keyboard.internal.KeyboardIconsSet
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
@@ -118,7 +119,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             colors.setBackground(word, ColorType.STRIP_BACKGROUND)
             // Keyboard: ToolbarItemStyle of KeyboardKit 9.9.1 (Autocomplete+ToolbarItem.swift): padding 2 across; the
             // text is centred in the 48 dp slot, which leaves the 10 dp above and below it
-            if (colors.themeStyle == STYLE_GLASS) word.setPadding(2.dpToPx(resources), 0, 2.dpToPx(resources), 0)
+            if (isOwnLayout(colors.themeStyle)) word.setPadding(2.dpToPx(resources), 0, 2.dpToPx(resources), 0)
             wordViews.add(word)
             val divider = inflater.inflate(R.layout.suggestion_divider, null)
             dividerViews.add(divider)
@@ -138,19 +139,22 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private val suggestionsStrip: ViewGroup = findViewById(R.id.suggestions_strip)
     private val toolbarExpandKey = findViewById<ImageButton>(R.id.suggestions_strip_toolbar_key)
     private val incognitoIcon = KeyboardIconsSet.instance.getNewDrawable(ToolbarKey.INCOGNITO.name, context)
-    private val isGlass = Settings.getValues().mColors.themeStyle == STYLE_GLASS // Keyboard
+    // Keyboard: isGlass draws the glass (the round glass buttons); ownLayout lays the bar out as ours, with Glass effects on
+    // (Glass) and off (Rounded), KeyboardTheme.isOwnLayout
+    private val isGlass = Settings.getValues().mColors.themeStyle == STYLE_GLASS
+    private val ownLayout = isOwnLayout(Settings.getValues().mColors.themeStyle)
     private val toolbarArrowIcon = KeyboardIconsSet.instance.getNewDrawable(KeyboardIconsSet.NAME_TOOLBAR_KEY, context)
     private val defaultToolbarBackground: Drawable = toolbarExpandKey.background
     private val enabledToolKeyBackground = GradientDrawable()
     private var direction = 1 // 1 if LTR, -1 if RTL
 
-    // Keyboard: the Glass bar has no grid key (the tools are the ones checked in Settings > Advanced > Toolbar, shown
+    // Keyboard: our bar has no grid key (the tools are the ones checked in Settings > Advanced > Toolbar, shown
     // when nothing is typed, as iOS's bar); the voice key sits alone at the right end, no separator before it (Gboard's
-    // strip has none); null in the other styles. The voice key is not among the tools then.
-    private var glassVoiceKey: ImageButton? = null
+    // strip has none); null in HeliBoard's layout (Material, Holo). The voice key is not among the tools then.
+    private var voiceSlotKey: ImageButton? = null
 
     private val toolbarKeyLayoutParams = LinearLayout.LayoutParams(
-        if (Settings.getValues().mColors.themeStyle == STYLE_GLASS) ResourceUtils.getStripButtonSize(resources) // Keyboard: the round button's size
+        if (ownLayout) ResourceUtils.getStripButtonSize(resources) // Keyboard: the round button's size
         else resources.getDimensionPixelSize(R.dimen.config_suggestions_strip_edge_key_width),
         LinearLayout.LayoutParams.MATCH_PARENT
     )
@@ -164,7 +168,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         val toolbarHeight = min(toolbarExpandKey.layoutParams.height, resources.getDimension(R.dimen.config_suggestions_strip_height).toInt())
         toolbarExpandKey.layoutParams.height = toolbarHeight
         toolbarExpandKey.layoutParams.width = toolbarHeight // we want it square
-        if (colors.themeStyle == STYLE_GLASS) { // Keyboard: as big as the other tools, so its glass circle is
+        if (ownLayout) { // Keyboard: as big as the other tools, so its glass circle is
             toolbarExpandKey.layoutParams.height = ViewGroup.LayoutParams.MATCH_PARENT
             toolbarExpandKey.layoutParams.width = ResourceUtils.getStripButtonSize(resources)
         }
@@ -188,14 +192,14 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         val enabledKeys = getEnabledToolbarKeys(context.prefs())
         val pinnedToolbarKeys = getPinnedToolbarKeys(context.prefs())
         for (key in enabledKeys) {
-            if (isGlass && key == ToolbarKey.VOICE) continue // Keyboard: the voice key has its own place at the right end
+            if (ownLayout && key == ToolbarKey.VOICE) continue // Keyboard: the voice key has its own place at the right end
             val button = createToolbarKey(context, key)
             button.layoutParams = toolbarKeyLayoutParams
             setupKey(button, colors)
             toolbar.addView(button)
         }
         for (pinnedKey in pinnedToolbarKeys) {
-            if (isGlass && pinnedKey == ToolbarKey.VOICE) continue // Keyboard: same
+            if (ownLayout && pinnedKey == ToolbarKey.VOICE) continue // Keyboard: same
             val button = createToolbarKey(context, pinnedKey)
             button.layoutParams = toolbarKeyLayoutParams
             setupKey(button, colors)
@@ -204,10 +208,10 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             if (pinnedKeyInToolbar != null && Settings.getValues().mQuickPinToolbarKeys)
                 pinnedKeyInToolbar.background = enabledBackground(pinnedKeyInToolbar)
         }
-        if (isGlass) setupGlassSlots(colors, ToolbarKey.VOICE in enabledKeys || ToolbarKey.VOICE in pinnedToolbarKeys)
-        // Keyboard: no scroll bar under the tools in Glass (the thin line along the bar's bottom edge, @color/toolbar_scrollbar),
+        if (ownLayout) setupSlots(colors, ToolbarKey.VOICE in enabledKeys || ToolbarKey.VOICE in pinnedToolbarKeys)
+        // Keyboard: no scroll bar under the tools in our bar (the thin line along the bar's bottom edge, @color/toolbar_scrollbar),
         // https://developer.android.com/reference/android/view/View#setHorizontalScrollBarEnabled(boolean)
-        if (isGlass) toolbarContainer.isHorizontalScrollBarEnabled = false
+        if (ownLayout) toolbarContainer.isHorizontalScrollBarEnabled = false
         toolbarContainer.doOnNextLayout {
             // set min with of the toolbar so the weight of the toolbar keys actually does something
             // todo: results in requestLayout() improperly called by android.widget.LinearLayout during layout: running second layout pass
@@ -218,12 +222,13 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     /**
-     * Keyboard: at the right end the voice key (the tools' VOICE key, so its tap and its code are HeliBoard's) in a
-     * round accent glass (GlassKeyDrawable.Kind.ACTION, as Gboard's tinted mic circle), added with LinearLayout.addView
-     * (https://developer.android.com/reference/android/widget/LinearLayout) in the strip's wrapper; it is added only when
-     * the user keeps it among the tools or the pinned keys.
+     * Keyboard: our bar's slots, with Glass effects on and off (ownLayout): at the right end the voice key, made as
+     * HeliBoard's toolbar keys setup makes a tool (createToolbarKey, its layoutParams, setupKey, addView), so its tap and
+     * its code are HeliBoard's, in the strip's wrapper; it is added only when the user keeps it among the tools or the
+     * pinned keys. Only its background differs: a round glass in Glass, HeliBoard's tool background (setupKey) in Rounded.
+     * https://github.com/HeliBorg/HeliBoard/blob/main/app/src/main/java/helium314/keyboard/latin/suggestions/SuggestionStripView.kt#L155-L170
      */
-    private fun setupGlassSlots(colors: Colors, withVoiceKey: Boolean) {
+    private fun setupSlots(colors: Colors, withVoiceKey: Boolean) {
         val wrapper = findViewById<LinearLayout>(R.id.suggestions_strip_wrapper)
         // The words take exactly what the two slots leave (0 dp wide with weight 1, LinearLayout.LayoutParams.weight),
         // so the last one never runs under the voice key
@@ -250,10 +255,13 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             .apply { marginEnd = outerMargin }
         setupKey(mic, colors)
         (mic.layoutParams as LinearLayout.LayoutParams).weight = 0f // setupKey gives the tools a share of the row
-        // On the functional keys' ground (Kind.FUNCTIONAL, the ?123 key's tint, darker than the accent) and their icon colour
-        mic.background = GlassKeyDrawable.forStripButton(context, colors, mic)
-        colors.setColor(mic, ColorType.KEY_ICON)
-        glassVoiceKey = mic
+        // Glass: on the functional keys' ground (Kind.FUNCTIONAL, the ?123 key's tint, darker than the accent) and their icon
+        // colour; Rounded keeps what setupKey gave it, HeliBoard's tool background and colour
+        if (isGlass) {
+            mic.background = GlassKeyDrawable.forStripButton(context, colors, mic)
+            colors.setColor(mic, ColorType.KEY_ICON)
+        }
+        voiceSlotKey = mic
         wrapper.addView(mic)
     }
 
@@ -392,8 +400,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         if (addCloseButton) {
             val wrapper = LinearLayout(context)
             suggestionsStrip.doOnNextLayout {
-                // Keyboard: the Glass close button is the round button's size, not 30 dp
-                val closeWidth = if (isGlass) ResourceUtils.getStripButtonSize(resources) else 30.dpToPx(resources)
+                // Keyboard: our bar's close button is the round button's size, not 30 dp
+                val closeWidth = if (ownLayout) ResourceUtils.getStripButtonSize(resources) else 30.dpToPx(resources)
                 wrapper.layoutParams = LinearLayout.LayoutParams(suggestionsStrip.width - closeWidth, LayoutParams.MATCH_PARENT)
             }
             wrapper.addView(view)
@@ -454,12 +462,12 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
      * the icon is Material Symbols' stop, the glass key keeps its pressed look (GlassKeyDrawable.held) and pulses with
      * Android's property animation, PropertyValuesHolder scale on both axes, repeat and reverse
      * https://developer.android.com/reference/android/animation/ObjectAnimator#ofPropertyValuesHolder(java.lang.Object,%20android.animation.PropertyValuesHolder...)
-     * Touched in the other styles too, where the mic is a tool among the others.
+     * The mic in its slot pulses with Glass effects on and off; in HeliBoard's layout (Material, Holo) it is a tool among the others.
      */
     fun setDictating(on: Boolean) {
         val colors = Settings.getValues().mColors
         val keys = listOfNotNull(
-            glassVoiceKey,
+            voiceSlotKey,
             toolbar.findViewWithTag<View>(ToolbarKey.VOICE) as? ImageButton,
             pinnedKeys.findViewWithTag<View>(ToolbarKey.VOICE) as? ImageButton,
         )
@@ -479,7 +487,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         }
         voicePulse?.cancel()
         voicePulse = null
-        val pulsing = glassVoiceKey ?: return
+        val pulsing = voiceSlotKey ?: return
         if (!on) return
         voicePulse = ObjectAnimator.ofPropertyValuesHolder(
             pulsing,
@@ -698,7 +706,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         val show = Settings.getValues().mShowsVoiceInputKey && !Settings.getValues().mIncognitoModeEnabled
         toolbar.findViewWithTag<View>(ToolbarKey.VOICE)?.isVisible = show
         pinnedKeys.findViewWithTag<View>(ToolbarKey.VOICE)?.isVisible = show
-        glassVoiceKey?.isVisible = show // Keyboard: nothing at the right end when the voice key is hidden
+        voiceSlotKey?.isVisible = show // Keyboard: nothing at the right end when the voice key is hidden
         val showTranslate = isTranslateKeyShown(context) // Keyboard: Translate, by field and by Translator's presence
         toolbar.findViewWithTag<View>(ToolbarKey.TRANSLATE)?.isVisible = showTranslate
         pinnedKeys.findViewWithTag<View>(ToolbarKey.TRANSLATE)?.isVisible = showTranslate
@@ -714,7 +722,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             toolbarExpandKey.isVisible = true
         } else {
             toolbarExpandKey.setImageDrawable(toolbarArrowIcon)
-            toolbarExpandKey.isVisible = toolbarIsExpandable && !isGlass // Keyboard: Glass has no grid key, the bar shows the checked tools
+            toolbarExpandKey.isVisible = toolbarIsExpandable && !ownLayout // Keyboard: our bar has no grid key, it shows the checked tools
         }
 
         toolbarExpandKey.setOnClickListener(if (!toolbarIsExpandable) null else this)

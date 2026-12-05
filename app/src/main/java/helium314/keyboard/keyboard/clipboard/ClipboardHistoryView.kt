@@ -123,15 +123,18 @@ class ClipboardHistoryView @JvmOverloads constructor(
 
     private fun setupToolbarKeys() {
         // set layout params
-        // Keyboard: in the Glass style the tools share the width (the spacer that pushed them to the right gets no share)
-        // a single tool (the default, the clear key) keeps HeliBoard's place at the end instead of being centred on the row
+        // Keyboard: in our layout (Glass and Rounded, KeyboardTheme.isOwnLayout) the tools share the width (the spacer that
+        // pushed them to the right gets no share); a single tool (the default, the clear key) keeps HeliBoard's place at the
+        // end instead of being centred on the row
+        val ownLayout = KeyboardTheme.isOwnLayout(Settings.getValues().mColors.themeStyle)
         val glass = Settings.getValues().mColors.themeStyle == KeyboardTheme.STYLE_GLASS
-        val share = glass && toolbarKeys.size > 1
+        val share = ownLayout && toolbarKeys.size > 1
         if (share) (KeyboardSwitcher.getInstance().clipboardStrip?.getChildAt(0)?.layoutParams as? LayoutParams)?.weight = 0f
-        val toolbarKeyLayoutParams = LayoutParams(if (glass) ResourceUtils.getStripButtonSize(resources) else resources.getDimensionPixelSize(R.dimen.config_suggestions_strip_edge_key_width), LayoutParams.MATCH_PARENT, if (share) 1f else 0f)
+        val toolbarKeyLayoutParams = LayoutParams(if (ownLayout) ResourceUtils.getStripButtonSize(resources) else resources.getDimensionPixelSize(R.dimen.config_suggestions_strip_edge_key_width), LayoutParams.MATCH_PARENT, if (share) 1f else 0f)
         // Keyboard: a lone tool sits where the mic sits in the bar (SuggestionStripView): the round button's size, half the
-        // keys' gap from the screen edge, and the bar tools' bare glass (a round glass under the finger), icon at its own size
-        if (glass && !share) {
+        // keys' gap from the screen edge; in Glass the bar tools' bare glass (a round glass under the finger), icon at its
+        // own size, in Rounded HeliBoard's strip background (set in initialize)
+        if (ownLayout && !share) {
             val settingsValues = Settings.getValues()
             val keyboardWidth = ResourceUtils.getKeyboardWidth(context, settingsValues)
             val keyGap = resources.getFraction(R.fraction.config_key_horizontal_gap_holo, keyboardWidth, keyboardWidth) * settingsValues.mKeyGapScale
@@ -182,7 +185,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
             KeyboardTypeface.applyToTextView(this)
             setTextColor(params.mTextColor)
             setTextSize(TypedValue.COMPLEX_UNIT_PX, params.mLabelSize.toFloat() * 2)
-            if (clipboardAdapter.glass) {
+            if (clipboardAdapter.ownLayout) {
                 // Keyboard: FlorisBoard's HistoryEmptyView (ClipboardInputLayout.kt): a title and a message, centred
                 // (https://github.com/florisboard/florisboard/blob/main/app/src/main/kotlin/dev/patrickgold/florisboard/ime/clipboard/ClipboardInputLayout.kt)
                 text = android.text.SpannableStringBuilder(context.getString(R.string.clipboard_empty_title)).apply {
@@ -196,7 +199,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
         clipboardRecyclerView.apply {
             adapter = clipboardAdapter
             val keyboardWidth = ResourceUtils.getKeyboardWidth(context, settings.current)
-            if (clipboardAdapter.glass) {
+            if (clipboardAdapter.ownLayout) {
                 // Keyboard: StaggeredGridCells.Adaptive(160.dp) of FlorisBoard's HistoryMainView: as many columns as
                 // fit 160 dp, at least 2
                 (layoutManager as StaggeredGridLayoutManager).spanCount =
@@ -264,7 +267,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
     }
 
     override fun onClipInserted(position: Int) {
-        if (clipboardAdapter.glass) { // Keyboard: the headers move the positions, the whole list is set again
+        if (clipboardAdapter.ownLayout) { // Keyboard: the headers move the positions, the whole list is set again
             clipboardAdapter.notifyDataSetChanged()
             clipboardRecyclerView.smoothScrollToPosition(clipboardAdapter.scrollPositionOf(position))
             return
@@ -274,12 +277,12 @@ class ClipboardHistoryView @JvmOverloads constructor(
     }
 
     override fun onClipsRemoved(position: Int, count: Int) {
-        if (clipboardAdapter.glass) { clipboardAdapter.notifyDataSetChanged(); return } // Keyboard: as above
+        if (clipboardAdapter.ownLayout) { clipboardAdapter.notifyDataSetChanged(); return } // Keyboard: as above
         clipboardAdapter.notifyItemRangeRemoved(position, count)
     }
 
     override fun onClipMoved(oldPosition: Int, newPosition: Int) {
-        if (clipboardAdapter.glass) { // Keyboard: as above
+        if (clipboardAdapter.ownLayout) { // Keyboard: as above
             clipboardAdapter.notifyDataSetChanged()
             if (newPosition < oldPosition) clipboardRecyclerView.smoothScrollToPosition(clipboardAdapter.scrollPositionOf(newPosition))
             return
