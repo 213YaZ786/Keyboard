@@ -2,12 +2,12 @@ import com.android.build.api.variant.ApplicationVariant
 
 plugins {
     id("com.android.application")
-    kotlin("plugin.serialization") version "2.4.0"
-    kotlin("plugin.compose") version "2.4.0"
+    kotlin("plugin.serialization") version "2.5.0"
+    kotlin("plugin.compose") version "2.5.0"
     // Screens drawn on the JVM and compared, Roborazzi's README setup
     // (https://github.com/takahirom/roborazzi/blob/main/README.md): the suite's version, written out here since this
     // build has no version catalogue (HeliBoard's Gradle files).
-    id("io.github.takahirom.roborazzi") version "1.79.0"
+    id("io.github.takahirom.roborazzi") version "1.82.0"
 }
 
 android {
@@ -168,8 +168,8 @@ dependencies {
     implementation("androidx.fragment:fragment:1.8.9") // registerForActivityResult needs Fragment 1.3+ (lint InvalidFragmentVersionForActivityResult)
 
     // kotlin
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
-    implementation("com.github.bumptech.glide:gifdecoder:5.0.9") // run only inside the isolated DecoderService (safemedia kit), Modules' catalogue version
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
+    implementation("com.github.bumptech.glide:gifdecoder:5.0.10") // run only inside the isolated DecoderService (safemedia kit), Modules' catalogue version
 
     // compose
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
@@ -182,18 +182,18 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     debugImplementation("androidx.compose.ui:ui-tooling")
     "debugNoMinifyImplementation"("androidx.compose.ui:ui-tooling")
-    implementation("androidx.navigation:navigation-compose:2.9.8")
+    implementation("androidx.navigation:navigation-compose:2.10.2")
     implementation("sh.calvin.reorderable:reorderable:3.1.0") // for easier re-ordering
-    implementation("com.github.skydoves:colorpicker-compose:1.1.3") // for user-defined colors, newer requires minSdk 23
+    implementation("com.github.skydoves:colorpicker-compose:1.3.0") // for user-defined colors, newer requires minSdk 23
     // Easter eggs (point 21): Konfetti's View version (ISC, https://github.com/DanielMartinus/Konfetti), 2.0.5 of November 2024:
     // later versions are too recent. Reads nothing, sends nothing; its core module comes with it.
-    implementation("nl.dionsegijn:konfetti-xml:2.0.5")
+    implementation("nl.dionsegijn:konfetti-xml:2.2.0")
 
     // test
     testImplementation(kotlin("test"))
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit")
-    testImplementation("org.mockito:mockito-core:5.23.0")
+    testImplementation("org.mockito:mockito-core:5.25.0")
     testImplementation("org.robolectric:robolectric:4.18.1") // the suite's version, as Roborazzi 1.79.0's
     testImplementation("androidx.test:runner:1.7.0")
     testImplementation("androidx.test:core:1.7.0")
@@ -202,7 +202,7 @@ dependencies {
     // not ported: roborazzi-junit-rule (the tests call captureRoboImage themselves, as the suite's)
     testImplementation(platform("androidx.compose:compose-bom:2026.12.00"))
     testImplementation("androidx.compose.ui:ui-test-junit4")
-    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.79.0")
-    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.79.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.82.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.82.0")
     debugImplementation("androidx.compose.ui:ui-test-manifest") // the test's ComponentActivity
 }
