@@ -1274,7 +1274,9 @@ public class LatinIME extends InputMethodService implements
         }
 
         // Need to set expanded touchable region only if a keyboard view is being shown.
-        if (visibleKeyboardView.isShown()) {
+        // Keyboard: b7074d9, https://raw.githubusercontent.com/HeliBorg/HeliBoard/b7074d9091e48fcf627f4849d0f999f0ecc6bbb0/app/src/main/java/helium314/keyboard/latin/LatinIME.java
+        // When using a floating keyboard and the showToolbarOnly setting, the wrapper view may be hidden but we still have a view
+        if (visibleKeyboardView.isShown() || (mSettings.getCurrent().mIsFloatingKeyboard && mInputView.isShown())) {
             int touchLeft = 0;
             int touchTop = mKeyboardSwitcher.isShowingPopupKeysPanel() ? 0 : visibleTopY;
             int touchRight = visibleKeyboardView.getWidth();

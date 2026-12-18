@@ -166,7 +166,11 @@ object ScriptUtils {
             Log.w("ScriptUtils", "old _ZZ locale found: $this")
             return SCRIPT_LATIN
         }
-        return when (language) {
+        return defaultScript
+    }
+
+    // Keyboard: split out of script() as upstream 2908e6c does, https://raw.githubusercontent.com/HeliBorg/HeliBoard/2908e6c82f66c3a0f68fceb105ee6c955af08991/app/src/main/java/helium314/keyboard/latin/utils/ScriptUtils.kt
+    val Locale.defaultScript get() = when (language) {
             "ar", "ckb", "ur", "fa" -> SCRIPT_ARABIC
             "hy" -> SCRIPT_ARMENIAN
             "bn" -> SCRIPT_BENGALI
@@ -192,7 +196,6 @@ object ScriptUtils {
             //"zz" -> SCRIPT_UNKNOWN
             else -> SCRIPT_LATIN // use as fallback
         }
-    }
 
     @JvmStatic
     fun isScriptRtl(script: String): Boolean {
