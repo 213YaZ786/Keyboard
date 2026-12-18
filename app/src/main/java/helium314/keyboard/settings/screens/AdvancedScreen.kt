@@ -28,6 +28,7 @@ import helium314.keyboard.latin.common.splitOnWhitespace
 import helium314.keyboard.latin.settings.DebugSettings
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.utils.UserLibrary
 import helium314.keyboard.latin.utils.checkTimestampFormat
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.latin.ui.component.UpdateSourceRow
@@ -96,7 +97,8 @@ fun AdvancedSettingsScreen(
         Settings.PREF_EMOJI_MAX_SDK,
         Settings.PREF_URL_DETECTION,
         Settings.PREF_ENABLE_HARDWARE_KEYBOARD,
-        if (BuildConfig.BUILD_TYPE != "nouserlib") SettingsWithoutKey.LOAD_GESTURE_LIB else null
+        // Keyboard: no row for a library the build refuses (JniUtils.allowsUserLibrary)
+        if (UserLibrary.allowsUserLibrary(BuildConfig.BUILD_TYPE)) SettingsWithoutKey.LOAD_GESTURE_LIB else null
     )
     SearchSettingsScreen(
         onClickBack = onClickBack,
@@ -305,7 +307,8 @@ fun createAdvancedSettings(context: Context) = listOf(
     Setting(context, SettingsWithoutKey.UPDATE_SOURCE, R.string.update_source_title) {
         UpdateSourceRow()
     },
-)
+    // Keyboard: the search never lists the library row when the build refuses a user library
+).filter { it.key != SettingsWithoutKey.LOAD_GESTURE_LIB || UserLibrary.allowsUserLibrary(BuildConfig.BUILD_TYPE) }
 
 @androidx.annotation.StringRes
 private fun updateModeLabel(mode: UpdateMode): Int = when (mode) {
