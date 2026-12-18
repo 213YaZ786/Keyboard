@@ -89,7 +89,15 @@ fun FloatingRoundButton(
         },
         shape = CircleShape,
         color = if (glass) Color.Transparent else MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = if (glass) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSecondaryContainer,
+        // In glass, by its ratio against the floating tint over the ground, a label's when it carries words (point 169).
+        contentColor = if (glass) {
+            readableOver(
+                washedGround(look!!.ground, look.floatTint), MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onSurface,
+                if (text == null) SIGN_CONTRAST else LABEL_CONTRAST
+            )
+        } else {
+            MaterialTheme.colorScheme.onSecondaryContainer
+        },
         shadowElevation = if (glass) ElevationTokens.Level0 else ElevationTokens.Level3,
         modifier = if (glass) modifier.glassFloating(backdrop!!, CircleShape, look!!, shadowElevation = ElevationTokens.Level3) else modifier
     ) {

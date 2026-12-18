@@ -249,10 +249,17 @@ private fun ZoneAlertContent(
  * iOS's alerts do. The fit is the button's own one line width (maxIntrinsicWidth), so it follows
  * the language, the font scale and the width of the window; words are never cut.
  * Children are the dismiss button, the neutral one when there is one, then the confirm button (stacked: confirm, neutral, dismiss); a confirm alone takes the whole width.
+ * Left-handed ([LocalLeftHanded]), the row is laid the other way round (confirm, neutral, dismiss), the confirm button
+ * on the thumb's side, as FlorisBoard's ImeUi lays its panel before or after the keyboard by OneHandedMode; stacked,
+ * the order is the same for both hands.
+ * https://raw.githubusercontent.com/florisboard/florisboard/v0.5.2/app/src/main/kotlin/dev/patrickgold/florisboard/FlorisImeService.kt#ImeUi
+ * not ported: ImeUi's keyboard, IME window and OneHandedPanel's sizes (only its rule: an element laid before or after
+ * the others of its row by OneHandedMode START or END)
  */
 @Composable
 private fun ZoneDialogButtons(content: @Composable () -> Unit) {
     val gap = ButtonGap
+    val oneHandedMode = if (LocalLeftHanded.current) OneHandedMode.START else OneHandedMode.END
     Layout(content, Modifier.fillMaxWidth()) { measurables, constraints ->
         val gapPx = gap.roundToPx()
         val width = constraints.maxWidth
@@ -269,8 +276,9 @@ private fun ZoneDialogButtons(content: @Composable () -> Unit) {
             val rowHeight = measurables.maxOfOrNull { it.maxIntrinsicHeight(cell) } ?: 0
             val even = measurables.map { it.measure(Constraints(cell, cell, rowHeight, maxOf(rowHeight, constraints.maxHeight))) }
             val height = even.maxOfOrNull { it.height } ?: 0
+            val row = if (oneHandedMode == OneHandedMode.START) even.asReversed() else even
             layout(width, height) {
-                even.forEachIndexed { index, placeable -> placeable.placeRelative(index * (cell + gapPx), 0) }
+                row.forEachIndexed { index, placeable -> placeable.placeRelative(index * (cell + gapPx), 0) }
             }
         } else {
             // Confirm first, the dismiss button under it.
