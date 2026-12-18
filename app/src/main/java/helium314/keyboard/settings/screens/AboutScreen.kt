@@ -27,6 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -140,6 +141,7 @@ fun createAboutSettings(context: Context) = listOf(
     },
     Setting(context, SettingsWithoutKey.HIDDEN_FEATURES, R.string.hidden_features_title, R.string.hidden_features_summary) {
         val ctx = LocalContext.current
+        val res = LocalResources.current
         // Keyboard: the dialog is a ZoneAlertDialog (glass) with the message as HTML (htmlToAnnotated, Compose's
         // AnnotatedString.fromHtml, https://developer.android.com/reference/kotlin/androidx/compose/ui/text/AnnotatedString#fromHtml(kotlin.String,androidx.compose.ui.text.TextLinkStyles,androidx.compose.ui.text.LinkInteractionListener)),
         // in place of the platform AlertDialog and its TextView.
@@ -152,14 +154,14 @@ fun createAboutSettings(context: Context) = listOf(
         )
         if (showDialog) {
             val link = ("<a href=\"https://developer.android.com/reference/android/content/Context#createDeviceProtectedStorageContext()\">"
-                    + ctx.getString(R.string.hidden_features_text) + "</a>")
+                    + res.getString(R.string.hidden_features_text) + "</a>")
             ZoneAlertDialog(
                 onDismissRequest = { showDialog = false },
                 icon = { Icon(painterResource(R.drawable.ic_settings_about_hidden_features), null) },
                 title = { Text(stringResource(R.string.hidden_features_title)) },
                 text = {
                     Text(
-                        ctx.getString(R.string.hidden_features_message, link).htmlToAnnotated(),
+                        res.getString(R.string.hidden_features_message, link).htmlToAnnotated(),
                         modifier = Modifier.verticalScroll(rememberScrollState())
                     )
                 },
@@ -211,6 +213,7 @@ fun createAboutSettings(context: Context) = listOf(
     },
     Setting(context, SettingsWithoutKey.SAVE_LOG, R.string.save_log) { setting ->
         val ctx = LocalContext.current
+        val res = LocalResources.current
         val scope = rememberCoroutineScope()
         val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             if (result.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
@@ -234,7 +237,7 @@ fun createAboutSettings(context: Context) = listOf(
                     .setAction(Intent.ACTION_CREATE_DOCUMENT)
                     .putExtra(
                         Intent.EXTRA_TITLE,
-                        ctx.getString(R.string.english_ime_name)
+                        res.getString(R.string.english_ime_name)
                             .replace(" ", "_") + "_log_$date.txt"
                     )
                 launcher.launch(intent)

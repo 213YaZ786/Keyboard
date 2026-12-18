@@ -29,6 +29,7 @@ import android.util.AttributeSet;
 import android.util.Log;
 import android.view.View;
 
+import androidx.annotation.ChecksSdkIntAtLeast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
@@ -249,7 +250,7 @@ public class KeyboardView extends View {
         }
 
         mKeyboard = keyboard;
-        if (mKeySparkle != null) mKeySparkle.clear(); // Keyboard: the ripples belong to the keys of the old keyboard
+        if (hasKeySparkle()) mKeySparkle.clear(); // Keyboard: the ripples belong to the keys of the old keyboard
         mKeyScaleForText = (float) Math.sqrt(1 / Settings.getValues().mKeyboardHeightScale);
         int scale = Math.min(2 * keyboard.mMostCommonKeyWidth, keyboard.mMostCommonKeyHeight - keyboard.mVerticalGap);
         int scaledKeySize = (int) (scale * mKeyScaleForText);
@@ -345,7 +346,7 @@ public class KeyboardView extends View {
         for (final Key key : keyboard.getSortedKeys()) {
             if (key.isSpacer()) continue;
             if (key.isPressed() || key.isLocked() || litOf(key) > 0f || drawsOverRestImage(key)
-                    || (mKeySparkle != null && mKeySparkle.isRunning(key))) mOverlayKeys.add(key);
+                    || (hasKeySparkle() && mKeySparkle.isRunning(key))) mOverlayKeys.add(key);
         }
 
         // The image is kept while what it was drawn for still holds: the keyboard, the size, the settings, where the view
@@ -542,6 +543,12 @@ public class KeyboardView extends View {
         });
     }
 
+    // Keyboard: mKeySparkle exists only from API 33, https://developer.android.com/reference/androidx/annotation/ChecksSdkIntAtLeast
+    @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.TIRAMISU)
+    protected final boolean hasKeySparkle() {
+        return mKeySparkle != null;
+    }
+
     /**
      * Keyboard: the ripple of a key, between its background and its label, clipped to the body of its glass key. Only on a
      * glass key; the background's bounds are set by onDrawKeyBackground, the canvas is at the key's top left.
@@ -549,7 +556,7 @@ public class KeyboardView extends View {
      * https://github.com/aosp-mirror/platform_frameworks_base/blob/main/graphics/java/android/graphics/drawable/RippleDrawable.java
      */
     private void drawKeySparkle(@NonNull final Key key, @NonNull final Canvas canvas, @NonNull final Drawable background) {
-        if (mKeySparkle == null || mDrawingRestImage || !(background instanceof GlassKeyDrawable)
+        if (!hasKeySparkle() || mDrawingRestImage || !(background instanceof GlassKeyDrawable)
                 || !((GlassKeyDrawable) background).bodyPath(mSparklePath)) return;
         canvas.translate(-mKeyBackgroundPadding.left, -mKeyBackgroundPadding.top); // where onDrawKeyBackground draws it
         mKeySparkle.draw(canvas, key, mSparklePath, background.getBounds().width(), background.getBounds().height(),
@@ -671,7 +678,7 @@ public class KeyboardView extends View {
             if (mDrawingRestImage)
                 background.setState(Key.KeyBackgroundState.STATES[key.getBackgroundType()].getState(false));
             onDrawKeyBackground(key, canvas, background);
-            if (mKeySparkle != null && mKeySparkle.isRunning(key)) drawKeySparkle(key, canvas, background);
+            if (hasKeySparkle() && mKeySparkle.isRunning(key)) drawKeySparkle(key, canvas, background);
         }
         onDrawKeyTopVisuals(key, canvas, paint, params);
 
@@ -995,7 +1002,7 @@ public class KeyboardView extends View {
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         stopKeyLight();
-        if (mKeySparkle != null) mKeySparkle.clear(); // Keyboard: no ripple runs once the view is gone
+        if (hasKeySparkle()) mKeySparkle.clear(); // Keyboard: no ripple runs once the view is gone
         freeOffscreenBuffer();
     }
 

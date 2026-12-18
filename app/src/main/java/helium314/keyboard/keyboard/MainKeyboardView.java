@@ -387,7 +387,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
      * (latin/ui/component/SparklePress.kt); https://developer.android.com/reference/android/animation/ValueAnimator#areAnimatorsEnabled()
      */
     private void startKeySparkle(@NonNull final Key key, @NonNull final Keyboard keyboard) {
-        if (mKeySparkle == null || key.isSpacer() || !android.animation.ValueAnimator.areAnimatorsEnabled()
+        if (!hasKeySparkle() || key.isSpacer() || !android.animation.ValueAnimator.areAnimatorsEnabled()
                 || keyboard.mId.isPasswordInput()) return;
         final float originX = key.getDrawX() + getPaddingLeft();
         final float originY = key.getY() + getPaddingTop();
@@ -417,7 +417,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
     public void onKeyReleased(@NonNull final Key key, final boolean withAnimation) {
         key.onReleased();
         invalidateKey(key);
-        if (mKeySparkle != null) mKeySparkle.release(key); // Keyboard: the ripple finishes, then fades
+        if (hasKeySparkle()) mKeySparkle.release(key); // Keyboard: the ripple finishes, then fades
         if (key.hasPreview()) {
             if (withAnimation) {
                 dismissKeyPreview(key);
@@ -514,7 +514,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         if (popupKeys == null) {
             return null;
         }
-        if (mKeySparkle != null) mKeySparkle.release(key); // Keyboard: a key that opens a panel stops sparkling
+        if (hasKeySparkle()) mKeySparkle.release(key); // Keyboard: a key that opens a panel stops sparkling
         Keyboard popupKeysKeyboard = mPopupKeysKeyboardCache.get(key);
         if (popupKeysKeyboard == null) {
             // {@link KeyPreviewDrawParams#mPreviewVisibleWidth} should have been set at

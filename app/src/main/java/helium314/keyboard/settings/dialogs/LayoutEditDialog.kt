@@ -18,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
@@ -55,6 +56,7 @@ fun LayoutEditDialog(
     isNameValid: ((String) -> Boolean)?
 ) {
     val ctx = LocalContext.current
+    val res = LocalResources.current
     val scope = rememberCoroutineScope { Dispatchers.IO }
     val startIsCustom = LayoutUtilsCustom.isCustomLayout(initialLayoutName)
     var displayNameValue by rememberSaveable(stateSaver = TextFieldValue.Saver) {
@@ -112,7 +114,7 @@ fun LayoutEditDialog(
                         ?.split("\n")?.take(2)?.joinToString("\n")
                     delay(3000)
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(ctx, ctx.getString(R.string.layout_error, message), Toast.LENGTH_LONG).show()
+                        Toast.makeText(ctx, res.getString(R.string.layout_error, message), Toast.LENGTH_LONG).show()
                     }
                 }
             }

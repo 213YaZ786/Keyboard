@@ -61,6 +61,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -243,7 +244,7 @@ class TranslateActivity : ComponentActivity() {
         val panelHeightPx = if (measuredPx > 0) measuredPx else with(density) { maxPanel.roundToPx() }
         val navigationBarBottom = WindowInsets.navigationBars.getBottom(density)
 
-        val uiLocale = Locale.getDefault()
+        val uiLocale = LocalLocale.current.platformLocale
         val codes = remember { targetCodes() }
         var target by remember { mutableStateOf(initialTarget(this, codes)) }
         var recents by remember { mutableStateOf(readRecents(this)) }
