@@ -41,6 +41,8 @@ import helium314.keyboard.latin.utils.locale
 import helium314.keyboard.latin.utils.prefs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
 import java.io.IOException
@@ -48,6 +50,7 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Facilitates interaction with different kinds of dictionaries. Provides APIs
@@ -64,21 +67,27 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
     @Volatile
     private var mLatchForWaitingLoadingMainDictionaries = CountDownLatch(0)
 
-    // The library does not deal well with ngram history for auto-capitalized words, so we adjust
-    // the ngram context to store next word suggestions for such cases.
-    // todo: this is awful, find a better solution / workaround
-    //  or remove completely? not sure if it's actually an improvement
-    //  should be fixed in the library, but that's not feasible with current user-provides-library approach
-    //  added in 12cbd43bda7d0f0cd73925e9cf836de751c32ed0 / https://github.com/HeliBorg/HeliBoard/issues/135
-    private var tryChangingWords = false
-    private var changeFrom = ""
-    private var changeTo = ""
-
     // todo: write cache never set, and never read (only written)
     //  tried to use read cache for a while, but small performance improvements are not worth the work,
     //  see https://github.com/HeliBorg/HeliBoard/issues/307
     private var mValidSpellingWordReadCache: LruCache<String, Boolean>? = null
     private var mValidSpellingWordWriteCache: LruCache<String, Boolean>? = null
+
+    // Keyboard: 3afa6bb, https://raw.githubusercontent.com/HeliBorg/HeliBoard/45230ec49587e54e68e20a83b9cd528912e63f58/app/src/main/java/helium314/keyboard/latin/DictionaryFacilitatorImpl.kt#addWordToUserHistory
+    /*
+     * Adding words to history is delayed by unlearnDuration.
+     * Waiting words and the jobs actually adding the words are placed in a map, so
+     * "unlearning" (caused by the user correcting a word) may cancel adding that word.
+     * Since the map key is the word, this may only stop adding the most recent instance of a word,
+     * but that's the most likely one to be corrected anyway. If necessary we could improve this by storing ngram context.
+     *
+     * The old way of unlearning was removing the word from history dict (except for UnlearnEvent.BACKSPACE),
+     * or at least massively reducing frequency, which is often excessive when rewriting a sentence
+     * or rejecting otherwise fine autocorrect or gestures.
+     * todo: ideally the native library would allow reverting recent additions
+     */
+    private val wordsWaitingForHistory = hashMapOf<String, Job>()
+    private val unlearnDuration = 25.seconds
 
     private val scope = CoroutineScope(Dispatchers.Default)
 
@@ -307,9 +316,8 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
 
         val words = suggestion.splitOnWhitespace().dropLastWhile { it.isEmpty() }
 
-        // increase / decrease confidence
-        if (words.size == 1) // ignore if more than a single word, which only happens with (badly working) spaceAwareGesture
-            adjustConfidences(suggestion, wasAutoCapitalized)
+        if (wasAutoCapitalized && !ngramContext.isBeginningOfSentenceContext)
+            return // could be word caps text field, too much danger of adding wrong capitalization
 
         // Add word to user dictionary if it is in no other dictionary except user history dictionary (i.e. typed again).
         val sv = Settings.getValues()
@@ -323,20 +331,90 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         }
 
         var ngramContextForCurrentWord = ngramContext
-        val preferredGroup = currentlyPreferredDictionaryGroup
         for (i in words.indices) {
             val currentWord = words[i]
             val wasCurrentWordAutoCapitalized = (i == 0) && wasAutoCapitalized
+            val dictGroup = findDictGroupForAddingWord(currentWord, wasCurrentWordAutoCapitalized, ngramContextForCurrentWord.isBeginningOfSentenceContext)
+                ?: continue
             // add to history for preferred dictionary group, to avoid mixing languages in history
             addWordToUserHistory(
-                preferredGroup, ngramContextForCurrentWord, currentWord,
+                dictGroup, ngramContextForCurrentWord, currentWord,
                 wasCurrentWordAutoCapitalized, timeStampInSeconds.toInt(), blockPotentiallyOffensive
             )
             ngramContextForCurrentWord = ngramContextForCurrentWord.getNextNgramContext(WordInfo(currentWord))
+        }
 
-            // remove manually entered blacklisted words from blacklist for likely matching languages
-            dictionaryGroups.filter { it.confidence == preferredGroup.confidence }.forEach {
-                it.removeFromBlacklist(currentWord)
+        // increase / decrease confidence (at the end, because we use confidence to determine where to add words)
+        if (words.size == 1) // ignore if more than a single word, which only happens with (badly working) spaceAwareGesture
+            adjustConfidences(suggestion, wasAutoCapitalized)
+    }
+
+    // Keyboard: c768bf5 and 3e6f48f, https://raw.githubusercontent.com/HeliBorg/HeliBoard/45230ec49587e54e68e20a83b9cd528912e63f58/app/src/main/java/helium314/keyboard/latin/DictionaryFacilitatorImpl.kt#findDictGroupForAddingWord
+    private fun findDictGroupForAddingWord(word: String, wasAutoCapitalized: Boolean, isBeginningOfSentence: Boolean): DictionaryGroup? {
+        if (dictionaryGroups.size == 1) return dictionaryGroups[0]
+        val requiredConfidence = currentlyPreferredDictionaryGroup.confidence - 1
+        val maybe = if (isBeginningOfSentence) dictionaryGroups // we expect user is more likely to switch language here, so we consider all groups
+            else dictionaryGroups.filter { it.confidence >= requiredConfidence } // avoid potentially unwanted switches in the middle of a sentence
+        if (maybe.isEmpty()) return null
+
+        // if we're considering only a single locale, use that
+        // this will could be unwanted if we're changing language, but also the user might want a foreign word for that language
+        if (maybe.size == 1) return maybe[0]
+
+        // we could try finding the most suitable dict group if the word was capitalized too,
+        // but that's a lot of effort and danger of adding words incorrectly for little gain (todo: maybe later)
+        return if ((wasAutoCapitalized || isBeginningOfSentence) && Character.isUpperCase(word.codePointAt(0))) null
+        else maybe.filter { isValidWord(word, DictionaryFacilitator.ALL_DICTIONARY_TYPES, it) }
+            .maxByOrNull { it.confidence }
+    }
+
+    // Keyboard: c768bf5, https://raw.githubusercontent.com/HeliBorg/HeliBoard/45230ec49587e54e68e20a83b9cd528912e63f58/app/src/main/java/helium314/keyboard/latin/DictionaryFacilitatorImpl.kt#determineWordToUse
+    private fun determineWordToUse(word: String, wasAutoCapitalizedOrIsBeginningOfSentence: Boolean, dictionaryGroup: DictionaryGroup): String? {
+        // Check for isBeginningOfSentenceContext too, because not all text fields auto-capitalize in this case.
+        // Even if the user capitalizes manually, they most likely don't want the capitalized form suggested.
+        if (wasAutoCapitalizedOrIsBeginningOfSentence && Character.isUpperCase(word.codePointAt(0))) {
+            val decapitalizedWord = word.decapitalize(dictionaryGroup.locale) // try undoing auto-capitalization
+            val wordValid = isValidWord(word, DictionaryFacilitator.ALL_DICTIONARY_TYPES, dictionaryGroup)
+            val decapitalizedValid = isValidWord(decapitalizedWord, DictionaryFacilitator.ALL_DICTIONARY_TYPES, dictionaryGroup)
+            if (wordValid && !decapitalizedValid) {
+                // If the word was auto-capitalized and exists only as a capitalized word in the
+                // dictionary, then we must not downcase it before registering it. For example,
+                // the name of the contacts in start-of-sentence position would come here with the
+                // wasAutoCapitalized flag: if we downcase it, we'd register a lower-case version
+                // of that contact's name which would end up popping in suggestions.
+                return word
+            } else if (!wordValid && decapitalizedValid) {
+                // If however the word is not in the dictionary, but exists as a de-capitalized word
+                // only, then we consider that was a lower-case word that had been auto-capitalized.
+                // todo: in this case the capitalized word will still be in the ngram for the following words, which messes with the next word suggestions
+                //  but this should be improved in the native library once we remove loading the google library
+                return decapitalizedWord
+            } else {
+                // if both or neither are valid, we check whether any of those forms were already typed by the user
+                val histDict = dictionaryGroup.getDict(Dictionary.TYPE_USER_HISTORY) ?: return null
+                val wordInHistory = histDict.isInDictionary(word)
+                val decapitalizedInHistory = histDict.isInDictionary(decapitalizedWord)
+                if (wordInHistory && !decapitalizedInHistory) return word
+                else if (!wordInHistory && decapitalizedInHistory) return decapitalizedWord
+            }
+            return null // can't determine reliably enough, better add nothing (wasAutoCapitalizedOrIsBeginningOfSentence is unusual anyway)
+        } else {
+            val lowerCasedWord = word.lowercase(dictionaryGroup.locale)
+            if (lowerCasedWord == word) return word
+
+            // HACK: We'd like to avoid adding the capitalized form of common words to the User
+            // History dictionary in order to avoid suggesting them until the dictionary
+            // consolidation is done.
+            // TODO: Remove this hack when ready.
+            // todo: this is actually pretty bad for languages with a lot of uppercase words like German
+            val lowerCaseFreqInMainDict = dictionaryGroup.getDict(Dictionary.TYPE_MAIN)?.getFrequency(lowerCasedWord)
+                ?: Dictionary.NOT_A_PROBABILITY
+            val mainFreq = dictionaryGroup.getDict(Dictionary.TYPE_MAIN)?.getFrequency(word) ?: Dictionary.NOT_A_PROBABILITY
+            return if (mainFreq < lowerCaseFreqInMainDict && lowerCaseFreqInMainDict >= CAPITALIZED_FORM_MAX_PROBABILITY_FOR_INSERT) {
+                // Use lower cased word as the word can be a distracter of the popular word.
+                lowerCasedWord
+            } else {
+                word
             }
         }
     }
@@ -350,52 +428,33 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         val mainFreq = dictionaryGroup.getDict(Dictionary.TYPE_MAIN)?.getFrequency(word) ?: Dictionary.NOT_A_PROBABILITY
         if (mainFreq == 0 && blockPotentiallyOffensive)
             return
-        if (tryChangingWords)
-            tryChangingWords = ngramContext.changeWordIfAfterBeginningOfSentence(changeFrom, changeTo)
+        val wordToUse = determineWordToUse(
+            word,
+            wasAutoCapitalized || ngramContext.isBeginningOfSentenceContext,
+            dictionaryGroup
+        ) ?: return
 
-        val wordToUse: String
-        // Check for isBeginningOfSentenceContext too, because not all text fields auto-capitalize in this case.
-        // Even if the user capitalizes manually, they most likely don't want the capitalized form suggested.
-        if (wasAutoCapitalized || ngramContext.isBeginningOfSentenceContext) {
-            val decapitalizedWord = word.decapitalize(dictionaryGroup.locale) // try undoing auto-capitalization
-            if (isValidWord(word, DictionaryFacilitator.ALL_DICTIONARY_TYPES, dictionaryGroup)
-                && !isValidWord(decapitalizedWord, DictionaryFacilitator.ALL_DICTIONARY_TYPES, dictionaryGroup)
-            ) {
-                // If the word was auto-capitalized and exists only as a capitalized word in the
-                // dictionary, then we must not downcase it before registering it. For example,
-                // the name of the contacts in start-of-sentence position would come here with the
-                // wasAutoCapitalized flag: if we downcase it, we'd register a lower-case version
-                // of that contact's name which would end up popping in suggestions.
-                wordToUse = word
-            } else {
-                // If however the word is not in the dictionary, or exists as a de-capitalized word
-                // only, then we consider that was a lower-case word that had been auto-capitalized.
-                wordToUse = decapitalizedWord
-                tryChangingWords = true
-                changeFrom = word
-                changeTo = wordToUse
-            }
-        } else {
-            // HACK: We'd like to avoid adding the capitalized form of common words to the User
-            // History dictionary in order to avoid suggesting them until the dictionary
-            // consolidation is done.
-            // TODO: Remove this hack when ready.
-            val lowerCasedWord = word.lowercase(dictionaryGroup.locale)
-            val lowerCaseFreqInMainDict = dictionaryGroup.getDict(Dictionary.TYPE_MAIN)?.getFrequency(lowerCasedWord)
-                ?: Dictionary.NOT_A_PROBABILITY
-            wordToUse = if (mainFreq < lowerCaseFreqInMainDict
-                && lowerCaseFreqInMainDict >= CAPITALIZED_FORM_MAX_PROBABILITY_FOR_INSERT
-            ) {
-                // Use lower cased word as the word can be a distracter of the popular word.
-                lowerCasedWord
-            } else {
-                word
-            }
-        }
         // We demote unrecognized words (frequency <= 0) by specifying them as "invalid".
         // We don't add words with 0-frequency (assuming they would be profanity etc.).
         val isValid = mainFreq > 0
-        UserHistoryDictionary.addToDictionary(userHistoryDictionary, ngramContext, wordToUse, isValid, timeStampInSeconds)
+
+        // Keyboard: 3afa6bb and c768bf5, https://raw.githubusercontent.com/HeliBorg/HeliBoard/45230ec49587e54e68e20a83b9cd528912e63f58/app/src/main/java/helium314/keyboard/latin/DictionaryFacilitatorImpl.kt#addWordToUserHistory
+        var addJob: Job? = null
+        addJob = scope.launch(Dispatchers.IO) {
+            delay(unlearnDuration)
+            synchronized(wordsWaitingForHistory) {
+                if (wordsWaitingForHistory[word] == addJob)
+                    wordsWaitingForHistory.remove(word)
+            }
+            // remove manually entered blacklisted words from blacklist for likely matching languages
+            dictionaryGroups.filter { it.confidence == dictionaryGroup.confidence }.forEach {
+                it.removeFromBlacklist(word)
+            }
+
+            UserHistoryDictionary.addToDictionary(userHistoryDictionary, ngramContext, wordToUse, isValid, timeStampInSeconds)
+        }
+        // we use the original word, because that's the one that is "unlearned" when the user corrects the word
+        synchronized(wordsWaitingForHistory) { wordsWaitingForHistory[word] = addJob }
     }
 
     private fun addToPersonalDictionaryIfInvalidButInHistory(word: String) {
@@ -416,7 +475,7 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         // Words added to dictionaries (user and history) seem to be found only after some delay.
         // This is not too bad, but it delays adding in case a user wants to fill a dictionary using this functionality
         if (userHistoryDict.getFrequency(word) > 110) {
-            scope.launch {
+            scope.launch(Dispatchers.IO) { // Keyboard: 3afa6bb
                 // adding can throw IllegalArgumentException: Unknown URL content://user_dictionary/words
                 // https://stackoverflow.com/q/41474623 https://github.com/AnySoftKeyboard/AnySoftKeyboard/issues/490
                 // apparently some devices don't have a dictionary? or it's just sporadic hiccups?
@@ -460,6 +519,13 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
         if (dictionaryGroups.size == 1 || word.contains(Constants.WORD_SEPARATOR))
             return
 
+        // Keyboard: 45230ec, https://raw.githubusercontent.com/HeliBorg/HeliBoard/45230ec49587e54e68e20a83b9cd528912e63f58/app/src/main/java/helium314/keyboard/latin/DictionaryFacilitatorImpl.kt#adjustConfidences
+        // if the exact word is in contacts or apps, do nothing because it's in all dict groups
+        // increasing all confidences may result in more prominent suggestions for currently unwanted locales
+        // (ideally: same if the word is in the no-language personal dict, but we don't have that information ready)
+        if (isValidWord(word, arrayOf(Dictionary.TYPE_APPS, Dictionary.TYPE_CONTACTS), dictionaryGroups[0]))
+            return
+
         // if suggestion was auto-capitalized, check against both the suggestion and the de-capitalized suggestion
         val decapitalizedSuggestion = if (wasAutoCapitalized) word.decapitalize(currentLocale) else word
         val validWord = dictionaryGroups.map { isValidWord(word, DictionaryFacilitator.ALL_DICTIONARY_TYPES, it) }
@@ -495,10 +561,9 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
 
     override fun unlearnFromUserHistory(word: String, ngramContext: NgramContext,
                     timeStampInSeconds: Long, event: DictionaryFacilitator.UnlearnEvent) {
-        // TODO: Decide whether or not to remove the word on BACKSPACE.
-        if (event != DictionaryFacilitator.UnlearnEvent.BACKSPACE) {
-            currentlyPreferredDictionaryGroup.getSubDict(Dictionary.TYPE_USER_HISTORY)?.removeUnigramEntryDynamically(word)
-        }
+        // Keyboard: 3afa6bb, https://raw.githubusercontent.com/HeliBorg/HeliBoard/45230ec49587e54e68e20a83b9cd528912e63f58/app/src/main/java/helium314/keyboard/latin/DictionaryFacilitatorImpl.kt#unlearnFromUserHistory
+        val job = synchronized(wordsWaitingForHistory) { wordsWaitingForHistory.remove(word) } ?: return
+        job.cancel()
 
         // Update the spelling cache after unlearning. Words that are removed from user history
         // and appear in no other language model are not considered valid.
