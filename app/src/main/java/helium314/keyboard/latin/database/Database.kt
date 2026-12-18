@@ -49,6 +49,23 @@ class Database private constructor(context: Context, name: String = NAME) : SQLi
             return instance!!
         }
 
+        // Keyboard: a copy of the database file without its clips, for the backup (FlorisBoard's BackupArchiveFilter keeps
+        // the clipboard out by default). SQLite's VACUUM INTO filename writes the copy, the clip content is deleted from it,
+        // then VACUUM cleans it of all traces of deleted content (SQLite's lang_vacuum page).
+        // not ported: toggle_div, toggle_search, div_off, hideorshow, antiRobotGo, antiRobotDefense (platform: page scripts, no database code)
+        // https://developer.android.com/reference/android/database/sqlite/SQLiteDatabase#openDatabase
+        fun vacuumIntoWithoutClips(context: Context, filename: File) {
+            filename.delete()
+            getInstance(context).writableDatabase.execSQL("VACUUM INTO ?", arrayOf(filename.path))
+            val database = SQLiteDatabase.openDatabase(filename.path, null, SQLiteDatabase.OPEN_READWRITE)
+            try {
+                database.execSQL("DELETE FROM CLIPBOARD")
+                database.execSQL("VACUUM")
+            } finally {
+                database.close()
+            }
+        }
+
         // needs to be in sync with db version
         fun copyFromDb(file: File, context: Context) {
             if (!file.exists())
@@ -64,7 +81,8 @@ class Database private constructor(context: Context, name: String = NAME) : SQLi
                     } else {
                         otherDb.readableDatabase.rawQuery("SELECT TIMESTAMP, PINNED, TEXT, FILE, MIME_TYPE, SENSITIVE FROM CLIPBOARD", null)
                             .use {
-                                clipDao.clear()
+                                // Keyboard: a backup without clips (the usual one) leaves the current clipboard as it is
+                                if (it.count > 0) clipDao.clear()
                                 while (it.moveToNext()) {
                                     clipDao.insertNewEntry(
                                         it.getLong(0),

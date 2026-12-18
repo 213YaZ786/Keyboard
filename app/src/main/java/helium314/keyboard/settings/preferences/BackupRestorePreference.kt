@@ -136,13 +136,22 @@ private fun backupLauncher(onError: (String) -> Unit): ManagedActivityResultLaun
                         fileStream.close()
                         zipStream.closeEntry()
                     }
+                    // Keyboard: the clipboard never goes in the backup (FlorisBoard's BackupArchiveFilter, inclClipboard* false):
+                    // the database goes from a copy without its clips, deleted after
+                    // https://raw.githubusercontent.com/florisboard/florisboard/d92cf48825ef2d751c751b7f1838af9f87603ffb/app/src/main/kotlin/dev/patrickgold/florisboard/app/settings/advanced/BackupArchiveFilter.kt
                     val dbFile = ctx.getDatabasePath(Database.NAME)
                     if (dbFile.exists()) {
-                        val fileStream = FileInputStream(dbFile).buffered()
-                        zipStream.putNextEntry(ZipEntry(Database.NAME))
-                        fileStream.copyTo(zipStream, 1024)
-                        fileStream.close()
-                        zipStream.closeEntry()
+                        val copy = File(ctx.cacheDir, Database.NAME + "_backup")
+                        try {
+                            Database.vacuumIntoWithoutClips(ctx, copy)
+                            val fileStream = FileInputStream(copy).buffered()
+                            zipStream.putNextEntry(ZipEntry(Database.NAME))
+                            fileStream.copyTo(zipStream, 1024)
+                            fileStream.close()
+                            zipStream.closeEntry()
+                        } finally {
+                            copy.delete()
+                        }
                     }
                     zipStream.putNextEntry(ZipEntry(PREFS_FILE_NAME))
                     settingsToJsonStream(ctx.prefs().all, zipStream)
@@ -177,7 +186,9 @@ private fun restoreLauncher(onError: (String) -> Unit): ManagedActivityResultLau
             val filesDir2 = File(filesDir.absolutePath + "2")
             val deviceProtectedFilesDir2 = File(deviceProtectedFilesDir.absolutePath + "2")
             filesDir.renameTo(filesDir2)
-            deviceProtectedFilesDir2.renameTo(deviceProtectedFilesDir2)
+            // Keyboard: with defaultToDeviceProtectedStorage both are one folder, then it is swapped once only
+            val separateProtected = deviceProtectedFilesDir.canonicalPath != filesDir.canonicalPath
+            if (separateProtected) deviceProtectedFilesDir.renameTo(deviceProtectedFilesDir2)
             try {
                 var anyMatch = false
                 ctx.getActivity()?.contentResolver?.openInputStream(uri)?.use { inputStream ->
@@ -188,13 +199,13 @@ private fun restoreLauncher(onError: (String) -> Unit): ManagedActivityResultLau
                         while (entry != null) {
                             if (entry.name.startsWith("unprotected${File.separator}")) {
                                 val adjustedName = entry.name.substringAfter("unprotected${File.separator}")
-                                if (backupFilePatterns.any { adjustedName.matches(it) }) {
+                                if (restoreFilePatterns.any { adjustedName.matches(it) }) {
                                     if (!restoreEntryToDir(zip, deviceProtectedFilesDir, adjustedName)) {
                                         Log.w("AdvancedScreen", "skipping unsafe backup entry $adjustedName")
                                     }
                                 }
                                 anyMatch = true
-                            } else if (backupFilePatterns.any { entry.name.matches(it) }) {
+                            } else if (restoreFilePatterns.any { entry.name.matches(it) }) {
                                 if (!restoreEntryToDir(zip, filesDir, entry.name)) {
                                     Log.w("AdvancedScreen", "skipping unsafe backup entry ${entry.name}")
                                 }
@@ -224,16 +235,22 @@ private fun restoreLauncher(onError: (String) -> Unit): ManagedActivityResultLau
                     throw Exception("nothing to restore in the given file")
 
                 Database.copyFromDb(restoredDb, ctx)
+                // Keyboard: a backup without clips leaves the current ones, so their pictures stay too
+                val clipFiles2 = File(filesDir2, "clipboard")
+                if (clipFiles2.exists() && !File(filesDir, "clipboard").exists())
+                    clipFiles2.renameTo(File(filesDir, "clipboard"))
                 filesDir2.deleteRecursively()
-                deviceProtectedFilesDir2.deleteRecursively()
+                if (separateProtected) deviceProtectedFilesDir2.deleteRecursively()
                 if (Looper.myLooper() == null)
                     Looper.prepare()
                 Toast.makeText(ctx, ctx.getString(R.string.backup_restored), Toast.LENGTH_LONG).show()
             } catch (t: Throwable) {
                 filesDir.deleteRecursively()
                 filesDir2.renameTo(filesDir)
-                deviceProtectedFilesDir.deleteRecursively()
-                deviceProtectedFilesDir2.renameTo(deviceProtectedFilesDir)
+                if (separateProtected) {
+                    deviceProtectedFilesDir.deleteRecursively()
+                    deviceProtectedFilesDir2.renameTo(deviceProtectedFilesDir)
+                }
                 ctx.prefs().edit {
                     clear()
                     oldPrefs.forEach { (key, value) ->
@@ -347,5 +364,7 @@ private val backupFilePatterns by lazy { listOf(
     "custom_background_image.*".toRegex(),
     "custom_font".toRegex(),
     "custom_emoji_font".toRegex(),
-    "clipboard/.*".toRegex(),
 ) }
+
+// Keyboard: older backups carry the clipboard's files, restore still reads them (their database has the rows)
+private val restoreFilePatterns by lazy { backupFilePatterns + "clipboard/.*".toRegex() }
