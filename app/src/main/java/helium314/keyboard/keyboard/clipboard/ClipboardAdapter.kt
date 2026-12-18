@@ -54,6 +54,9 @@ class ClipboardAdapter(
     private var rowsDirty = true
 
     init {
+        // Keyboard: stable ids, so that notifyDataSetChanged animates as moves
+        // https://developer.android.com/reference/androidx/recyclerview/widget/RecyclerView.Adapter#notifyDataSetChanged()
+        setHasStableIds(true)
         registerAdapterDataObserver(object : RecyclerView.AdapterDataObserver() {
             override fun onChanged() {
                 rowsDirty = true
@@ -89,6 +92,13 @@ class ClipboardAdapter(
         updateRows()
         val position = rows.indexOf(index)
         return if (position > 0 && rows[position - 1] < 0) position - 1 else maxOf(position, 0)
+    }
+
+    // Keyboard: the stable ID of the item at position: the clip's id, for a header the fixed negative id of its row
+    // https://developer.android.com/reference/androidx/recyclerview/widget/RecyclerView.Adapter#getItemId(int)
+    override fun getItemId(position: Int): Long {
+        val item = if (dataIndex(position) < 0) null else getItem(dataIndex(position))
+        return item?.id ?: (rows.getOrElse(position) { 0 } - 1L) // a header: -2 or -3, never NO_ID (-1); the clips' ids are positive
     }
 
     override fun getItemViewType(position: Int) = if (ownLayout && dataIndex(position) < 0) TYPE_HEADER else TYPE_ENTRY

@@ -5,12 +5,16 @@ package helium314.keyboard.latin
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
 import android.util.AttributeSet
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageButton
+import android.widget.ImageView
+import androidx.core.graphics.ColorUtils
 import helium314.keyboard.keyboard.KeyboardActionListener
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.keyboard.internal.KeyboardIconsSet
@@ -19,6 +23,7 @@ import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.latin.common.Constants
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.FoldableUtils
+import helium314.keyboard.latin.utils.ToolbarKey
 import helium314.keyboard.latin.utils.prefs
 import kotlin.math.abs
 
@@ -33,6 +38,8 @@ class KeyboardWrapperView @JvmOverloads constructor(
     private lateinit var stopOneHandedModeBtn: ImageButton
     private lateinit var switchOneHandedModeBtn: ImageButton
     private lateinit var resizeOneHandedModeBtn: ImageButton
+    // Keyboard: the incognito icon behind the keys (main_keyboard_frame.xml), first child of this wrapper
+    private lateinit var incognitoMark: ImageView
 
     var oneHandedModeEnabled = false
         set(enabled) {
@@ -63,6 +70,8 @@ class KeyboardWrapperView @JvmOverloads constructor(
         resizeOneHandedModeBtn = findViewById(R.id.btn_resize_one_handed_mode)
         resizeOneHandedModeBtn.setImageDrawable(keyboardIconsSet.getNewDrawable(KeyboardIconsSet.NAME_RESIZE_ONEHANDED_KEY, context))
         resizeOneHandedModeBtn.visibility = GONE
+        incognitoMark = findViewById(R.id.incognito_mark)
+        incognitoMark.visibility = GONE
 
         stopOneHandedModeBtn.setOnClickListener(this)
         switchOneHandedModeBtn.setOnClickListener(this)
@@ -104,6 +113,21 @@ class KeyboardWrapperView @JvmOverloads constructor(
     @SuppressLint("RtlHardcoded")
     fun switchOneHandedModeSide() {
         oneHandedGravity = if (oneHandedGravity == Gravity.LEFT) Gravity.RIGHT else Gravity.LEFT
+    }
+
+    // Keyboard: the incognito icon behind the keys, its drawable and colour set as onFinishInflate sets the buttons' (getNewDrawable,
+    // setImageDrawable, the colour of Colors), FlorisBoard's indicator foreground: the keys' text colour at alpha 0.067 (17/255)
+    // https://github.com/HeliBorg/HeliBoard/blob/main/app/src/main/java/helium314/keyboard/latin/KeyboardWrapperView.kt#onFinishInflate
+    fun showIncognitoIcon(show: Boolean) {
+        incognitoMark.visibility = if (show) VISIBLE else GONE
+        if (!show || incognitoMark.drawable != null) return // set once: the view is inflated again at each theme change
+        val keyboardIconsSet = KeyboardIconsSet.instance
+        val padding = (16 * resources.displayMetrics.density).toInt()
+        incognitoMark.setPadding(padding, padding, padding, padding)
+        incognitoMark.scaleType = ImageView.ScaleType.FIT_CENTER
+        incognitoMark.setImageDrawable(keyboardIconsSet.getNewDrawable(ToolbarKey.INCOGNITO.name, context))
+        val color = ColorUtils.setAlphaComponent(Settings.getValues().mColors.get(ColorType.KEY_TEXT), 17)
+        incognitoMark.colorFilter = PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN)
     }
 
     private fun updateViewsVisibility() {
@@ -148,6 +172,9 @@ class KeyboardWrapperView @JvmOverloads constructor(
                 keyboardLeft + keyboardView.measuredWidth,
                 keyboardView.measuredHeight
         )
+
+        // Keyboard: the incognito mark on the keyboard view's rect
+        incognitoMark.layout(keyboardLeft, 0, keyboardLeft + keyboardView.measuredWidth, keyboardView.measuredHeight)
 
         val scale = Settings.getValues().mKeyboardHeightScale
         // scale one-handed mode button height if keyboard height scale is < 80%

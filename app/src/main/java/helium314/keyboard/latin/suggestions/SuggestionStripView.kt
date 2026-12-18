@@ -717,7 +717,11 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         val settingsValues = Settings.getValues()
 
         val toolbarIsExpandable = settingsValues.mToolbarMode == ToolbarMode.EXPANDABLE
-        if (settingsValues.mIncognitoModeEnabled) {
+        // Keyboard: our bar keeps its layout in incognito, as FlorisBoard's Smartbar in its display-behind-keyboard mode (the mark
+        // is drawn behind the keys, KeyboardSwitcher.withIncognitoMode)
+        // https://github.com/florisboard/florisboard/blob/d92cf48825ef2d751c751b7f1838af9f87603ffb/app/src/main/kotlin/dev/patrickgold/florisboard/ime/smartbar/Smartbar.kt#Smartbar
+        // not ported: Smartbar's other display mode, REPLACE_SHARED_ACTIONS_TOGGLE (point 3: our layout keeps one mode)
+        if (settingsValues.mIncognitoModeEnabled && !ownLayout) {
             toolbarExpandKey.setImageDrawable(incognitoIcon)
             toolbarExpandKey.isVisible = true
         } else {

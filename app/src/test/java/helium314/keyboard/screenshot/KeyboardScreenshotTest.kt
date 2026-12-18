@@ -29,6 +29,8 @@ import helium314.keyboard.latin.dictionary.Dictionary
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.suggestions.SuggestionStripView
 import helium314.keyboard.latin.utils.prefs
+import org.junit.Assert.assertEquals
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -73,6 +75,12 @@ class KeyboardScreenshotTest : ScreenshotBase() {
         latinIME = Robolectric.setupService(LatinIME::class.java)
         ShadowInputMethodService.reset()
     }
+
+    // Settings is a singleton: a plain field again, so no test inherits another's field flags (no-learning, password);
+    // InputTest's setup, the field started as its setInputType does
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/test/java/helium314/keyboard/InputTest.kt#InputTest
+    @After
+    fun plainField() = startField(InputType.TYPE_CLASS_TEXT)
 
     @Test
     fun letters() = captureMultiDevice("keyboard_letters", window = true) { Keyboard() }
@@ -123,6 +131,28 @@ class KeyboardScreenshotTest : ScreenshotBase() {
     fun password() = captureMultiDevice("keyboard_password", window = true, interact = {
         startField(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
     }) { Keyboard() }
+
+    // Keyboard: a field asking for no personalised learning (FlorisBoard's incognito: the field's flagNoPersonalizedLearning):
+    // the bar as the letters page's, the incognito mark behind the keys
+    // https://github.com/florisboard/florisboard/blob/d92cf48825ef2d751c751b7f1838af9f87603ffb/app/src/main/kotlin/dev/patrickgold/florisboard/ime/text/TextInputLayout.kt#TextInputLayout
+    @Test
+    fun incognito() = captureMultiDevice("keyboard_incognito", window = true, interact = {
+        startField(InputType.TYPE_CLASS_TEXT, EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)
+    }) { Keyboard() }
+
+    // The mark behind the keys: hidden in a password field, shown with the no-learning flag, hidden again on the emoji page
+    // https://github.com/florisboard/florisboard/blob/d92cf48825ef2d751c751b7f1838af9f87603ffb/app/src/main/kotlin/dev/patrickgold/florisboard/ime/text/TextInputLayout.kt#TextInputLayout
+    @Test
+    fun incognitoMarkByField() {
+        val view = makeInputView()
+        val mark = view.findViewById<View>(R.id.incognito_mark)
+        startField(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        assertEquals(View.GONE, mark.visibility)
+        startField(InputType.TYPE_CLASS_TEXT, EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)
+        assertEquals(View.VISIBLE, mark.visibility)
+        keyboardSwitcher.setEmojiKeyboard()
+        assertEquals(View.GONE, mark.visibility)
+    }
 
     // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/test/java/helium314/keyboard/InputTest.kt#InputTest
     @Test
@@ -183,10 +213,12 @@ class KeyboardScreenshotTest : ScreenshotBase() {
 
     // InputLogicTest's setText: a new field of the given type, the service told as Android tells it
     // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/test/java/helium314/keyboard/InputTest.kt#InputTest
-    private fun startField(inputType: Int) {
+    private fun startField(inputType: Int, imeOptions: Int = 0) {
         ShadowInputMethodService.currentInputType = inputType
+        ShadowInputMethodService.currentImeOptions = imeOptions // the editor info the service reads comes from the shadow
         val ei = EditorInfo()
         ei.inputType = inputType
+        ei.imeOptions = imeOptions
         latinIME.mHandler.onStartInput(ei, false)
         latinIME.mHandler.onStartInputView(ei, false)
         ShadowLooper.runUiThreadTasksIncludingDelayedTasks()

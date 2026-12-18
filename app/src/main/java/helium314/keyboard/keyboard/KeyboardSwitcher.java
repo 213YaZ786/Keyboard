@@ -46,6 +46,7 @@ import helium314.keyboard.latin.LatinIME;
 import helium314.keyboard.latin.R;
 import helium314.keyboard.latin.RichInputMethodManager;
 import helium314.keyboard.latin.RichInputMethodSubtype;
+import helium314.keyboard.latin.settings.Defaults;
 import helium314.keyboard.latin.settings.Settings;
 import helium314.keyboard.latin.settings.SettingsKt;
 import helium314.keyboard.latin.settings.SettingsValues;
@@ -592,6 +593,19 @@ public final class KeyboardSwitcher {
         return mCurrentInputView;
     }
 
+    /**
+     * Keyboard: the incognito icon behind the keys, as FlorisBoard's TextInputLayout: shown when isIncognitoMode (the field's
+     * flagNoPersonalizedLearning or the user's switch, as ImeController sets it; a password field alone does not),
+     * on the pages of keys (showIncognitoIcon), not on emoji and clipboard.
+     * https://github.com/florisboard/florisboard/blob/d92cf48825ef2d751c751b7f1838af9f87603ffb/app/src/main/kotlin/dev/patrickgold/florisboard/ime/text/TextInputLayout.kt#TextInputLayout
+     * https://github.com/florisboard/florisboard/blob/d92cf48825ef2d751c751b7f1838af9f87603ffb/app/src/main/kotlin/dev/patrickgold/florisboard/ime/keyboard3/ImeController.kt#L286-L297
+     */
+    private void withIncognitoMode(final boolean showIncognitoIcon) {
+        final boolean info = Settings.getValues().mInputAttributes.mNoLearning;
+        final boolean isIncognitoMode = info || KtxKt.prefs(mThemeContext).getBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, Defaults.PREF_ALWAYS_INCOGNITO_MODE);
+        mKeyboardViewWrapper.showIncognitoIcon(isIncognitoMode && showIncognitoIcon);
+    }
+
     public CapsMode getKeyboardCapsMode() {
         Keyboard keyboard = getKeyboard();
         if (keyboard == null) {
@@ -669,6 +683,7 @@ public final class KeyboardSwitcher {
             // @see #getVisibleKeyboardView() and
             // @see LatinIME#onComputeInset(android.inputmethodservice.InputMethodService.Insets)
             mKeyboardView.setVisibility(View.GONE);
+            withIncognitoMode(false); // Keyboard: no incognito icon on the emoji page
             mSuggestionStripView.setVisibility(View.GONE);
             mStripContainer.setVisibility(getSecondaryStripVisibility());
             mClipboardStripScrollView.setVisibility(View.GONE);
@@ -689,6 +704,7 @@ public final class KeyboardSwitcher {
             // @see #getVisibleKeyboardView() and
             // @see LatinIME#onComputeInset(android.inputmethodservice.InputMethodService.Insets)
             mKeyboardView.setVisibility(View.GONE);
+            withIncognitoMode(false); // Keyboard: no incognito icon on the clipboard page
             mEmojiTabStripView.setVisibility(View.GONE);
             mSuggestionStripView.setVisibility(View.GONE);
             mStripContainer.setVisibility(getSecondaryStripVisibility());
@@ -788,6 +804,7 @@ public final class KeyboardSwitcher {
             int languageOnSpacebarFormatType = LanguageOnSpacebarUtils.getLanguageOnSpacebarFormatType(newKeyboard.mId.getSubtype());
             boolean hasMultipleEnabledIMEsOrSubtypes = mRichImm.hasMultipleEnabledIMEsOrSubtypes(true);
             keyboardView.startDisplayLanguageOnSpacebar(subtypeChanged, languageOnSpacebarFormatType, hasMultipleEnabledIMEsOrSubtypes);
+            withIncognitoMode(true); // Keyboard: the incognito icon behind the keys of this page
 
             if (currentSettingsValues.needsToLookupSuggestions()
                 && (currentSettingsValues.mInlineEmojiSearch || currentSettingsValues.mSuggestEmojis)) {

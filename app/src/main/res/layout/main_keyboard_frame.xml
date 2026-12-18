@@ -24,6 +24,15 @@
         android:layout_height="wrap_content"
         android:layoutDirection="ltr" >
 
+        <!-- Keyboard: the incognito mark behind the keys, FlorisBoard's TextInputLayout (KeyboardSwitcher.withIncognitoMode)
+             https://github.com/florisboard/florisboard/blob/d92cf48825ef2d751c751b7f1838af9f87603ffb/app/src/main/kotlin/dev/patrickgold/florisboard/ime/text/TextInputLayout.kt -->
+        <ImageView
+            android:id="@+id/incognito_mark"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:visibility="gone" />
+
         <helium314.keyboard.keyboard.MainKeyboardView
             android:id="@+id/keyboard_view"
             android:layoutDirection="ltr"
