@@ -330,6 +330,24 @@ class InputLogicTest {
         assertEquals("s is ", text.substring(3, 8))
     }
 
+    // Keyboard: the Translate key opens its panel, never in a password field (incognito), as HeliBoard's gate before learning
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/main/java/helium314/keyboard/latin/inputlogic/InputLogic.java#performAdditionToUserHistoryDictionary
+    @Test fun translateKeyOpensItsPanel() {
+        val shadow = org.robolectric.Shadows.shadowOf(org.robolectric.RuntimeEnvironment.getApplication())
+        while (shadow.nextStartedActivity != null) { /* drain */ }
+        functionalKeyPress(KeyCode.TRANSLATE)
+        assertEquals(helium314.keyboard.keyboard.translate.TranslateActivity::class.java.name,
+            shadow.nextStartedActivity?.component?.className)
+    }
+
+    @Test fun translateKeyDoesNothingInIncognito() {
+        setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)
+        val shadow = org.robolectric.Shadows.shadowOf(org.robolectric.RuntimeEnvironment.getApplication())
+        while (shadow.nextStartedActivity != null) { /* drain */ }
+        functionalKeyPress(KeyCode.TRANSLATE)
+        assertEquals(null, shadow.nextStartedActivity)
+    }
+
     @Test fun noComposingForPasswordFields() {
         setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)
         input('a')

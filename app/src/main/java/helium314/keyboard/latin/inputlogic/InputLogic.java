@@ -939,6 +939,9 @@ public final class InputLogic {
                 mLatinIME.launchEmojiSearch();
                 break;
             case KeyCode.TRANSLATE: // Keyboard: as EMOJI_SEARCH, the Translate panel above the keys
+                // Keyboard: never in incognito mode nor a password field, the gate of performAdditionToUserHistoryDictionary
+                // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/main/java/helium314/keyboard/latin/inputlogic/InputLogic.java#performAdditionToUserHistoryDictionary
+                if (sv.mIncognitoModeEnabled) break;
                 commitTyped(sv, LastComposedWord.NOT_A_SEPARATOR);
                 mLatinIME.launchTranslate();
                 break;
