@@ -2,6 +2,7 @@
 package helium314.keyboard.latin
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.test.core.app.ApplicationProvider
 import helium314.keyboard.latin.common.Constants.Separators
 import helium314.keyboard.latin.settings.Defaults
@@ -51,20 +52,43 @@ class AppUpgradeTest {
             .commit()
     }
 
-    private fun others() = prefs.all.filterKeys { it != Settings.PREF_VERSION_CODE && it != Settings.PREF_UPSTREAM_VERSION_CODE }
+    private val seededKeys = listOf(
+        Settings.PREF_ENABLED_SUBTYPES, Settings.PREF_SELECTED_SUBTYPE, Settings.PREF_ADDITIONAL_SUBTYPES,
+        Settings.PREF_PINNED_TOOLBAR_KEYS, Settings.PREF_TOOLBAR_KEYS, Settings.PREF_TOOLBAR_CUSTOM_KEY_CODES, gapKey(0),
+    )
+    private val codeKeys = setOf(Settings.PREF_VERSION_CODE, Settings.PREF_UPSTREAM_VERSION_CODE)
+
+    // the values of the seeded keys, read one by one: other writers on the shared store cannot change this
+    private fun seededValues() = seededKeys.associateWith { prefs.all[it] }
+
+    // Ported from https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/core/java/android/app/SharedPreferencesImpl.java#notifyListeners
+    // notifyListeners calls a listener at once for a write made on the main thread and posts the others to the main
+    // looper, which the test never runs: the keys collected here are exactly those checkVersionUpgrade wrote
+    private fun keysWrittenBy(block: () -> Unit): Set<String> {
+        val keysModified = mutableSetOf<String>()
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key != null) keysModified.add(key) }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        try {
+            block()
+        } finally {
+            prefs.unregisterOnSharedPreferenceChangeListener(listener)
+        }
+        return keysModified
+    }
 
     @Test fun `a fresh install stores both codes and nothing else`() {
-        checkVersionUpgrade(context)
+        val written = keysWrittenBy { checkVersionUpgrade(context) }
+        assertEquals(codeKeys, written)
         assertEquals(BuildConfig.VERSION_CODE, prefs.getInt(Settings.PREF_VERSION_CODE, 0))
         assertEquals(UPSTREAM_VERSION_CODE, prefs.getInt(Settings.PREF_UPSTREAM_VERSION_CODE, 0))
-        assertTrue(others().isEmpty())
     }
 
     @Test fun `an install of ours with prefs in the current format keeps every pref`() {
         seedCurrentFormat()
-        val before = others()
-        checkVersionUpgrade(context)
-        assertEquals(before, others())
+        val before = seededValues()
+        val written = keysWrittenBy { checkVersionUpgrade(context) }
+        assertEquals(emptySet(), written - codeKeys)
+        assertEquals(before, seededValues())
         assertEquals(BuildConfig.VERSION_CODE, prefs.getInt(Settings.PREF_VERSION_CODE, 0))
         assertEquals(UPSTREAM_VERSION_CODE, prefs.getInt(Settings.PREF_UPSTREAM_VERSION_CODE, 0))
     }
@@ -77,9 +101,11 @@ class AppUpgradeTest {
             .putBoolean(Settings.PREF_SUGGEST_PUNCTUATION, true)
             .putFloat(gapKey(1), 1.1f)
             .commit()
-        val before = others()
-        checkVersionUpgrade(context)
-        assertEquals(before, others())
+        val extraKeys = listOf(Settings.PREF_SHOW_LANGUAGE_SWITCH_KEY, Settings.PREF_SUGGEST_PUNCTUATION, gapKey(1))
+        val before = (seededKeys + extraKeys).associateWith { prefs.all[it] }
+        val written = keysWrittenBy { checkVersionUpgrade(context) }
+        assertEquals(emptySet(), written - Settings.PREF_VERSION_CODE)
+        assertEquals(before, (seededKeys + extraKeys).associateWith { prefs.all[it] })
         assertEquals(BuildConfig.VERSION_CODE, prefs.getInt(Settings.PREF_VERSION_CODE, 0))
     }
 
