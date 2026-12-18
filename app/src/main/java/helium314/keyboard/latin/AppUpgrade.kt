@@ -60,6 +60,9 @@ import kotlin.collections.set
 // Raise it at each upstream merge, to the versionCode of the merged HeliBoard commit (app/build.gradle.kts).
 const val UPSTREAM_VERSION_CODE = 4201
 
+// Keyboard: the first versionCode with the clipboard history off by default
+private const val CLIPBOARD_HISTORY_OFF_VERSION = 20261201
+
 // Source: https://github.com/HeliBorg/HeliBoard/blob/main/app/src/main/java/helium314/keyboard/latin/AppUpgrade.kt (checkVersionUpgrade)
 // Keyboard: also runs when the upstream code stored is not ours yet (existing installs, ladder keyed on HeliBoard's numbering)
 fun checkVersionUpgrade(context: Context) {
@@ -116,6 +119,9 @@ private object AppUpgrade {
             }
             else -> oldVersion // HeliBoard's own numbering, e.g. a backup made with HeliBoard restored
         }
+        // Keyboard: the clipboard history is off by default now; an install from before keeps it off once, the clips stay in the database
+        if (oldVersion in 1 until CLIPBOARD_HISTORY_OFF_VERSION)
+            prefs.edit { putBoolean(Settings.PREF_ENABLE_CLIPBOARD_HISTORY, false) }
         // clear extracted dictionaries, in case updated version contains newer ones
         DictionaryInfoUtils.getCacheDirectories(context).forEach {
             for (file in it.listFiles()!!) {

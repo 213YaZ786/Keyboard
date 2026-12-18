@@ -83,11 +83,37 @@ class AppUpgradeTest {
         assertEquals(UPSTREAM_VERSION_CODE, prefs.getInt(Settings.PREF_UPSTREAM_VERSION_CODE, 0))
     }
 
+    // https://raw.githubusercontent.com/florisboard/florisboard/d92cf48825ef2d751c751b7f1838af9f87603ffb/app/src/main/kotlin/dev/patrickgold/florisboard/app/AppPrefs.kt#historyEnabled
+    @Test fun `a fresh install has the clipboard history off and writes only the codes`() {
+        assertFalse(Defaults.PREF_ENABLE_CLIPBOARD_HISTORY)
+        val written = keysWrittenBy { checkVersionUpgrade(context) }
+        assertEquals(codeKeys, written)
+        assertFalse(prefs.getBoolean(Settings.PREF_ENABLE_CLIPBOARD_HISTORY, Defaults.PREF_ENABLE_CLIPBOARD_HISTORY))
+    }
+
+    @Test fun `an older install gets the clipboard history switched off once`() {
+        prefs.edit().putInt(Settings.PREF_VERSION_CODE, 110).putInt(Settings.PREF_UPSTREAM_VERSION_CODE, UPSTREAM_VERSION_CODE)
+            .putBoolean(Settings.PREF_ENABLE_CLIPBOARD_HISTORY, true).commit()
+        checkVersionUpgrade(context)
+        assertFalse(prefs.getBoolean(Settings.PREF_ENABLE_CLIPBOARD_HISTORY, true))
+        // the user turns it on again: the next update leaves it
+        prefs.edit().putBoolean(Settings.PREF_ENABLE_CLIPBOARD_HISTORY, true).commit()
+        checkVersionUpgrade(context)
+        assertTrue(prefs.getBoolean(Settings.PREF_ENABLE_CLIPBOARD_HISTORY, false))
+    }
+
+    @Test fun `an install at 20261201 or later keeps its clipboard history switch`() {
+        prefs.edit().putInt(Settings.PREF_VERSION_CODE, 20261201).putInt(Settings.PREF_UPSTREAM_VERSION_CODE, UPSTREAM_VERSION_CODE)
+            .putBoolean(Settings.PREF_ENABLE_CLIPBOARD_HISTORY, true).commit()
+        checkVersionUpgrade(context)
+        assertTrue(prefs.getBoolean(Settings.PREF_ENABLE_CLIPBOARD_HISTORY, false))
+    }
+
     @Test fun `an install of ours with prefs in the current format keeps every pref`() {
         seedCurrentFormat()
         val before = seededValues()
         val written = keysWrittenBy { checkVersionUpgrade(context) }
-        assertEquals(emptySet(), written - codeKeys)
+        assertEquals(emptySet(), written - codeKeys - Settings.PREF_ENABLE_CLIPBOARD_HISTORY) // the one switch of 20261201
         assertEquals(before, seededValues())
         assertEquals(BuildConfig.VERSION_CODE, prefs.getInt(Settings.PREF_VERSION_CODE, 0))
         assertEquals(UPSTREAM_VERSION_CODE, prefs.getInt(Settings.PREF_UPSTREAM_VERSION_CODE, 0))
@@ -104,7 +130,7 @@ class AppUpgradeTest {
         val extraKeys = listOf(Settings.PREF_SHOW_LANGUAGE_SWITCH_KEY, Settings.PREF_SUGGEST_PUNCTUATION, gapKey(1))
         val before = (seededKeys + extraKeys).associateWith { prefs.all[it] }
         val written = keysWrittenBy { checkVersionUpgrade(context) }
-        assertEquals(emptySet(), written - Settings.PREF_VERSION_CODE)
+        assertEquals(emptySet(), written - Settings.PREF_VERSION_CODE - Settings.PREF_ENABLE_CLIPBOARD_HISTORY)
         assertEquals(before, (seededKeys + extraKeys).associateWith { prefs.all[it] })
         assertEquals(BuildConfig.VERSION_CODE, prefs.getInt(Settings.PREF_VERSION_CODE, 0))
     }
