@@ -21,6 +21,13 @@ class ClipboardPrivacyTest {
         assertEquals(mask, ClipboardPrivacy.shown(null, true, mask))
     }
 
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/main/java/helium314/keyboard/keyboard/internal/keyboard_parser/floris/KeyCode.kt#isIsBlockedWhenLocked
+    @Test
+    fun `the strip offers no clip while the phone is locked`() {
+        assertFalse(ClipboardPrivacy.mayOffer(true))
+        assertTrue(ClipboardPrivacy.mayOffer(false))
+    }
+
     @Test
     fun `an ordinary item shows its text`() {
         assertEquals("hello", ClipboardPrivacy.shown("hello", false, mask))

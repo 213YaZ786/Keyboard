@@ -225,6 +225,8 @@ class ClipboardHistoryManager(
         // get the content, or return null
         if (!latinIME.mSettings.current.mSuggestClipboardContent) return null
         if (dontShowCurrentSuggestion) return null
+        // Keyboard: no clip offered while the phone is locked (its tap pastes outside the gate of CLIPBOARD_PASTE)
+        if (!ClipboardPrivacy.mayOffer(latinIME.mSettings.current.mIsLocked)) return null
         if (parent == null) return null
         val clipData = clipboardManager.primaryClip ?: return null
         if (clipData.itemCount == 0) return null

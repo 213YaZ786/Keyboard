@@ -2,6 +2,7 @@
 
 package helium314.keyboard.latin
 
+import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.core.link.LinkCleaner
 
 /**
@@ -35,6 +36,13 @@ object ClipboardPrivacy {
     /** The wait until a sensitive item copied at [timeStamp] expires, at least 1 ms (for the Handler that removes it). */
     fun delayUntilExpiry(timeStamp: Long, now: Long): Long =
         (timeStamp + SENSITIVE_LIFETIME_MILLIS - now).coerceAtLeast(1L)
+
+    /**
+     * Whether the strip may offer the clip: not while the phone is locked, as KeyCode.isIsBlockedWhenLocked refuses
+     * CLIPBOARD and CLIPBOARD_PASTE then (FlorisBoard's HistoryLockedView shows no history while locked)
+     * (https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/main/java/helium314/keyboard/keyboard/internal/keyboard_parser/floris/KeyCode.kt#isIsBlockedWhenLocked).
+     */
+    fun mayOffer(locked: Boolean): Boolean = !(locked && KeyCode.isIsBlockedWhenLocked(KeyCode.CLIPBOARD_PASTE))
 
     // Every address of the text, as Modules' links kit PastedText.URL (core/link/PastedText.kt)
     private val URL = Regex("""https?://\S+""", RegexOption.IGNORE_CASE)
