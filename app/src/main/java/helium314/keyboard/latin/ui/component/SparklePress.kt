@@ -123,7 +123,7 @@ private class SparklePressNode(
                         launch {
                             if (ripple != null) {
                                 progress.snapTo(0f)
-                                progress.animateTo(0.5f, tween(SparkleRipple.ENTER_MS, easing = LinearEasing))
+                                progress.animateTo(0.5f, tween(RIPPLE_ENTER_MS, easing = LinearEasing))
                             } else {
                                 shown.animateTo(1f, tween(90))
                             }
@@ -131,9 +131,9 @@ private class SparklePressNode(
                     }
                     is PressInteraction.Release, is PressInteraction.Cancel -> launch {
                         if (ripple != null) {
-                            val left = ((0.5f - progress.value) / 0.5f * SparkleRipple.ENTER_MS).toInt()
+                            val left = ((0.5f - progress.value) / 0.5f * RIPPLE_ENTER_MS).toInt()
                             if (left > 0 && progress.value < 0.5f) progress.animateTo(0.5f, tween(left, easing = LinearEasing))
-                            progress.animateTo(1f, tween(SparkleRipple.EXIT_MS, easing = LinearEasing))
+                            progress.animateTo(1f, tween(RIPPLE_EXIT_MS, easing = LinearEasing))
                         } else {
                             shown.animateTo(0f, tween(220))
                         }

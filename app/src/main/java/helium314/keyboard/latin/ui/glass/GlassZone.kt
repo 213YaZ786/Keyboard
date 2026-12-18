@@ -82,7 +82,8 @@ private class GlassZoneNode(var shape: Shape, var look: GlassLook, var lens: Flo
         // AOSP's RippleDrawable skips its shader on a canvas that is not hardware accelerated.
         // https://raw.githubusercontent.com/aosp-mirror/platform_frameworks_base/main/graphics/java/android/graphics/drawable/RippleDrawable.java#drawPatterned
         val hardware = drawContext.canvas.nativeCanvas.isHardwareAccelerated
-        val zone = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && hardware && window.width > 0f && !shaderFailed) {
+        // Typed as Shader inside the checked branch, so the RuntimeShader cast (API 33) sits under the check.
+        val zone: android.graphics.Shader? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && hardware && window.width > 0f && !shaderFailed) {
             runCatching { zoneShader(outline) }
                 .onFailure { shaderFailed = true; android.util.Log.w("Glass", "zone shader failed", it) }
                 .getOrNull()
