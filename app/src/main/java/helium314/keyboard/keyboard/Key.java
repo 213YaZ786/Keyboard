@@ -1209,7 +1209,9 @@ public class Key implements Comparable<Key> {
             case KeyCode.SHIFT, Constants.CODE_ENTER, KeyCode.SHIFT_ENTER, KeyCode.ALPHA, Constants.CODE_SPACE, KeyCode.NUMPAD,
                     KeyCode.DPAD, KeyCode.SYMBOL, KeyCode.SYMBOL_ALPHA, KeyCode.LANGUAGE_SWITCH, KeyCode.EMOJI, KeyCode.CLIPBOARD,
                     KeyCode.MOVE_START_OF_LINE, KeyCode.MOVE_END_OF_LINE, KeyCode.MOVE_START_OF_PAGE, KeyCode.MOVE_END_OF_PAGE,
-                    KeyCode.EMOJI_SEARCH:
+                    KeyCode.EMOJI_SEARCH,
+                    // Keyboard: settingsKeyStyle and shortcutKeyStyle carry noKeyPreview, https://raw.githubusercontent.com/LineageOS/android_packages_inputmethods_LatinIME/lineage-24.2/java/res/xml/key_styles_common.xml
+                    KeyCode.SETTINGS, KeyCode.VOICE_INPUT:
                 actionFlags |= ACTION_FLAGS_NO_KEY_PREVIEW; // no preview even if icon!
             }
             if (mCode == KeyCode.SETTINGS || mCode == KeyCode.LANGUAGE_SWITCH)

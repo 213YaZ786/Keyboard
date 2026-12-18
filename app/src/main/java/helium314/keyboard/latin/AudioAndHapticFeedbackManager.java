@@ -113,8 +113,8 @@ public final class AudioAndHapticFeedbackManager {
         // Go ahead with the system default
         if (viewToPerformHapticFeedbackOn != null) {
             viewToPerformHapticFeedbackOn.performHapticFeedback(
-                    hapticEvent.feedbackConstant,
-                    HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                    hapticEvent.feedbackConstant);
+            // Keyboard: no FLAG_IGNORE_GLOBAL_SETTING, as https://raw.githubusercontent.com/LineageOS/android_packages_inputmethods_LatinIME/lineage-24.2/java/src/com/android/inputmethod/latin/AudioAndHapticFeedbackManager.java#performHapticFeedback
         }
     }
 

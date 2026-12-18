@@ -549,6 +549,15 @@ f""", // no newline at the end
         LayoutParser.parseSimpleString("a|!code/-11000").flatMap { row -> row.mapNotNull { it.compute(params) } }.single()
     }
 
+    // Keyboard: settingsKeyStyle and shortcutKeyStyle carry noKeyPreview (ACTION_FLAGS_NO_KEY_PREVIEW = 0x02), https://raw.githubusercontent.com/LineageOS/android_packages_inputmethods_LatinIME/lineage-24.2/java/res/xml/key_styles_common.xml
+    @Test fun settingsAndVoiceKeysHaveNoPreview() {
+        listOf(KeyCode.SETTINGS, KeyCode.VOICE_INPUT).forEach { code ->
+            val key = LayoutParser.parseJsonString("""[[{ "label": "!icon/settings_key", "code": $code }]]""")
+                .flatMap { row -> row.mapNotNull { it.compute(params) } }.single()
+            assertEquals(2, key.toKeyParams(params).mActionFlags and 0x02, "code $code")
+        }
+    }
+
     private data class Expected(
         val code: Int,
         val label: String? = null,
