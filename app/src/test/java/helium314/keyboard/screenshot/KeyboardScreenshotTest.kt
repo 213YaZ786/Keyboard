@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.screenshot
 
+import android.text.InputType
 import android.view.MotionEvent
 import android.view.View
+import android.view.inputmethod.EditorInfo
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.edit
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import helium314.keyboard.ShadowBinaryDictionaryUtils
 import helium314.keyboard.ShadowInputMethodService
@@ -20,8 +23,12 @@ import helium314.keyboard.latin.LatinIME
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.SuggestedWords
 import helium314.keyboard.latin.SuggestedWords.SuggestedWordInfo
+import helium314.keyboard.latin.database.ClipboardDao
+import helium314.keyboard.latin.dictation.VoiceMissingView
 import helium314.keyboard.latin.dictionary.Dictionary
+import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.suggestions.SuggestionStripView
+import helium314.keyboard.latin.utils.prefs
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,8 +38,9 @@ import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
 
 /**
- * The keyboard itself, as LatinIME makes it at each showing: the letters, the symbols, a long press panel and the
- * suggestion bar with words, in every variant of ScreenshotBase (with Glass effects off, the Material style). The input
+ * The keyboard itself, as LatinIME makes it at each showing: the letters, the symbols, a long press panel, the
+ * suggestion bar with words, a number, a phone, a password and a URL field, the emoji page, the clipboard page (empty and
+ * with three clips), the toolbar expanded and the bar's "Language is not installed" message, in every variant of ScreenshotBase (with Glass effects off, the Material style). The input
  * service and the touches are HeliBoard's InputTest's (setupService with its shadows, onCreateInputView then
  * reloadMainKeyboard, a MotionEvent sent to the main keyboard view, the delayed tasks run for a long press):
  * https://github.com/HeliBorg/HeliBoard/blob/main/app/src/test/java/helium314/keyboard/InputTest.kt#InputTest
@@ -41,7 +49,9 @@ import org.robolectric.shadows.ShadowLooper
  * https://developer.android.com/develop/ui/compose/migrate/interoperability-apis/views-in-compose
  * Each picture takes the whole screen with its windows (the long press panel lies in the window's content, beside the
  * keyboard view). The suggestions are fixed words, laid as InputLogicTest lays its own (SuggestedWords of
- * SuggestedWordInfo): no dictionary is read on the JVM (no native library).
+ * SuggestedWordInfo): no dictionary is read on the JVM (no native library). A field's type is set as InputLogicTest's
+ * setText does (an EditorInfo, then onStartInput and onStartInputView on the service's handler):
+ * https://github.com/HeliBorg/HeliBoard/blob/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/test/java/helium314/keyboard/latin/InputLogicTest.kt
  * not ported: InputTest's tests of typing (pressShift, keyInput, holdShift, slidingInput, endCapsLockWithShift,
  * slidingInputFromCapsLock: InputTest keeps them) and its logging set up (ShadowLog: no log is read here).
  */
@@ -95,6 +105,106 @@ class KeyboardScreenshotTest : ScreenshotBase() {
         )
         inputView!!.findViewById<SuggestionStripView>(R.id.suggestion_strip_view).setSuggestions(words, false)
     }) { Keyboard() }
+
+    // A number, a phone, a password and a URL field: the layout and the bar LatinIME makes for each type, the field started
+    // as InputLogicTest's setInputType does
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/test/java/helium314/keyboard/InputTest.kt#InputTest
+    @Test
+    fun number() = captureMultiDevice("keyboard_number", window = true,
+        interact = { startField(InputType.TYPE_CLASS_NUMBER) }) { Keyboard() }
+
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/test/java/helium314/keyboard/InputTest.kt#InputTest
+    @Test
+    fun phone() = captureMultiDevice("keyboard_phone", window = true,
+        interact = { startField(InputType.TYPE_CLASS_PHONE) }) { Keyboard() }
+
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/test/java/helium314/keyboard/InputTest.kt#InputTest
+    @Test
+    fun password() = captureMultiDevice("keyboard_password", window = true, interact = {
+        startField(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+    }) { Keyboard() }
+
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/test/java/helium314/keyboard/InputTest.kt#InputTest
+    @Test
+    fun url() = captureMultiDevice("keyboard_url", window = true, interact = {
+        startField(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
+    }) { Keyboard() }
+
+    // The emoji page, opened by the emoji key of the bottom row as InputTest's touchKey opens the symbols page
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/test/java/helium314/keyboard/InputTest.kt#InputTest
+    @Test
+    fun emoji() = captureMultiDevice("keyboard_emoji", window = true, interact = {
+        touchKey(KeyCode.EMOJI, MotionEvent.ACTION_DOWN)
+        touchKey(KeyCode.EMOJI, MotionEvent.ACTION_UP)
+    }) { Keyboard() }
+
+    // The clipboard page, history switched on for the test (off by default) and put back after it
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/test/java/helium314/keyboard/InputTest.kt#InputTest
+    @Test
+    fun clipboardEmpty() = withClipboardHistory {
+        captureMultiDevice("keyboard_clipboard_empty", window = true, interact = {
+            ClipboardDao.getInstance(latinIME)!!.clear()
+            startField(InputType.TYPE_CLASS_TEXT)
+            keyboardSwitcher.setClipboardKeyboard()
+        }) { Keyboard() }
+    }
+
+    // A short text (pinned), a long one and a sensitive one; the sensitive clip goes after 20 s, so the clips are added
+    // again before each picture
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/test/java/helium314/keyboard/InputTest.kt#InputTest
+    @Test
+    fun clipboard() = withClipboardHistory {
+        captureMultiDevice("keyboard_clipboard", window = true, interact = {
+            val dao = ClipboardDao.getInstance(latinIME)!!
+            dao.clear()
+            val now = System.currentTimeMillis()
+            dao.addClip(now - 3, true, "See you at 8")
+            dao.addClip(now - 2, false, "The meeting is moved to Thursday afternoon, in the large room on the second floor, " +
+                "with the whole team and the people from the other office.")
+            dao.addClip(now - 1, false, "4417 1234 5678 9113", sensitive = true)
+            startField(InputType.TYPE_CLASS_TEXT)
+            keyboardSwitcher.setClipboardKeyboard()
+        }) { Keyboard() }
+    }
+
+    // The toolbar expanded, as the bar's expand key sets it (SuggestionStripView.setToolbarVisibility)
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/test/java/helium314/keyboard/InputTest.kt#InputTest
+    @Test
+    fun toolbar() = captureMultiDevice("keyboard_toolbar", window = true, interact = {
+        inputView!!.findViewById<SuggestionStripView>(R.id.suggestion_strip_view).setToolbarVisibility(true)
+    }) { Keyboard() }
+
+    // The mic with nobody to listen: DictationController.start's message in the bar, VoiceMissingView
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/test/java/helium314/keyboard/InputTest.kt#InputTest
+    @Test
+    fun voiceMissing() = captureMultiDevice("keyboard_voice_missing", window = true, interact = {
+        inputView!!.findViewById<SuggestionStripView>(R.id.suggestion_strip_view).showMessage(VoiceMissingView(latinIME) {})
+    }) { Keyboard() }
+
+    // InputLogicTest's setText: a new field of the given type, the service told as Android tells it
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/test/java/helium314/keyboard/InputTest.kt#InputTest
+    private fun startField(inputType: Int) {
+        ShadowInputMethodService.currentInputType = inputType
+        val ei = EditorInfo()
+        ei.inputType = inputType
+        latinIME.mHandler.onStartInput(ei, false)
+        latinIME.mHandler.onStartInputView(ei, false)
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+    }
+
+    // The history switch on while body runs; the preference, the clips and the shadow's field put back after it
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/test/java/helium314/keyboard/InputTest.kt#InputTest
+    private fun withClipboardHistory(body: () -> Unit) {
+        val prefs = latinIME.prefs()
+        prefs.edit(commit = true) { putBoolean(Settings.PREF_ENABLE_CLIPBOARD_HISTORY, true) }
+        try {
+            body()
+        } finally {
+            prefs.edit(commit = true) { remove(Settings.PREF_ENABLE_CLIPBOARD_HISTORY) }
+            ClipboardDao.getInstance(latinIME)?.clear()
+            ShadowInputMethodService.reset()
+        }
+    }
 
     // The input view at the bottom of the window, made again for each picture (its size, night and style).
     @Composable
