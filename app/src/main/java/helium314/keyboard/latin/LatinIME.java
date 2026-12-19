@@ -8,20 +8,16 @@ package helium314.keyboard.latin;
 
 import android.annotation.SuppressLint;
 import android.app.AlertDialog;
-import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.content.IntentFilter;
 import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.graphics.Color;
 import android.inputmethodservice.InputMethodService;
-import android.media.AudioManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Debug;
 import android.os.Message;
-import android.os.Process;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.Window;
@@ -56,7 +52,6 @@ import helium314.keyboard.latin.eggs.EggEffects;
 import helium314.keyboard.keyboard.internal.KeyboardIconsSet;
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
 import helium314.keyboard.latin.common.InsetsOutlineProvider;
-import helium314.keyboard.dictionarypack.DictionaryPackConstants;
 import helium314.keyboard.event.Event;
 import helium314.keyboard.event.InputTransaction;
 import helium314.keyboard.keyboard.Keyboard;
@@ -82,7 +77,6 @@ import helium314.keyboard.latin.suggestions.SuggestionStripViewAccessor;
 import helium314.keyboard.latin.touchinputconsumer.GestureConsumer;
 import helium314.keyboard.latin.utils.ColorUtilKt;
 import helium314.keyboard.latin.utils.FloatingKeyboardUtils;
-import helium314.keyboard.latin.utils.FoldableUtils;
 import helium314.keyboard.latin.utils.GestureDataGatheringKt;
 import helium314.keyboard.latin.utils.GestureDataGatheringSettings;
 import helium314.keyboard.latin.utils.InlineAutofillUtils;
@@ -110,7 +104,6 @@ import java.util.concurrent.TimeUnit;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
-import androidx.core.content.ContextCompat;
 
 /**
  * Input method implementation for Qwerty'ish keyboard.
@@ -126,12 +119,6 @@ public class LatinIME extends InputMethodService implements
     private static final int PENDING_IMS_CALLBACK_DURATION_MILLIS = 800;
     static final long DELAY_WAIT_FOR_DICTIONARY_LOAD_MILLIS = TimeUnit.SECONDS.toMillis(2);
     static final long DELAY_DEALLOCATE_MEMORY_MILLIS = TimeUnit.SECONDS.toMillis(10);
-
-    /**
-     * The name of the scheme used by the Package Manager to warn of a new package installation,
-     * replacement or removal.
-     */
-    private static final String SCHEME_PACKAGE = "package";
 
     final Settings mSettings;
     public final KeyboardActionListener mKeyboardActionListener;
@@ -162,50 +149,9 @@ public class LatinIME extends InputMethodService implements
     @Nullable
     private Context mDisplayContext;
 
-    // Object for reacting to adding/removing a dictionary pack.
-    private final BroadcastReceiver mDictionaryPackInstallReceiver =
-            new DictionaryPackInstallBroadcastReceiver(this);
-
-    // Keyboard: a package added, removed or changed makes Recognizers ask the PackageManager again, once, instead of at
-    // every settings reload. Same package filter as the dictionary packs above (HeliBoard's LatinIME.onCreate,
-    // https://github.com/HeliBorg/HeliBoard/blob/main/app/src/main/java/helium314/keyboard/latin/LatinIME.java).
-    private final BroadcastReceiver mRecognizersChangeReceiver = new BroadcastReceiver() {
-        @Override
-        public void onReceive(Context context, Intent intent) {
-            helium314.keyboard.latin.dictation.Recognizers.INSTANCE.packagesChanged();
-        }
-    };
-
-    FoldableUtils.FoldableObserver foldableObserver;
-
-    private final BroadcastReceiver mEmojiSearchReceiver = new BroadcastReceiver() {
-        @Override
-        public void onReceive(Context context, Intent intent) {
-            // Keyboard: the Translate panel answers on this receiver too (TranslateActivity.TRANSLATE_DONE_ACTION)
-            if (intent != null && TranslateActivity.TRANSLATE_DONE_ACTION.equals(intent.getAction()))
-                onTranslateDone(intent);
-            else
-                onEmojiSearchDone(intent);
-        }
-    };
-
-    final static class RestartAfterDeviceUnlockReceiver extends BroadcastReceiver {
-        @Override
-        public void onReceive(Context context, Intent intent) {
-            final String action = intent.getAction();
-            // Restart the keyboard if credential encrypted storage is unlocked. This reloads the
-            // dictionary and other data from credential-encrypted storage (with the onCreate()
-            // method).
-            if (Intent.ACTION_USER_UNLOCKED.equals(action)) {
-                final int myPid = Process.myPid();
-                Log.i(TAG, "Killing my process: pid=" + myPid);
-                Process.killProcess(myPid);
-            } else {
-                Log.e(TAG, "Unexpected intent " + intent);
-            }
-        }
-    }
-    final RestartAfterDeviceUnlockReceiver mRestartAfterDeviceUnlockReceiver = new RestartAfterDeviceUnlockReceiver();
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/f37f78e21d280ef4b993b1ef4ddacb0cabc9f210/app/src/main/java/helium314/keyboard/latin/LatinIME.java
+    // the receivers and the foldable observer are StuffReceiver's
+    private final StuffReceiver mReceiver = new StuffReceiver(this);
 
     // https://raw.githubusercontent.com/m-froehlich/adaptkey/main/app/src/main/kotlin/de/froehlichmedia/adaptkey/AdaptKeyService.kt#offsetModelPrefsListener
     // D-239: a change made from outside (point 52's reset) is adopted at once; our own save needs no re-parse.
@@ -626,37 +572,7 @@ public class LatinIME extends InputMethodService implements
         }
         mClipboardHistoryManager.onCreate();
         mHandler.onCreate();
-        if (FoldableUtils.INSTANCE.isFoldable())
-            foldableObserver = new FoldableUtils.FoldableObserver(this);
-
-        // Register to receive ringer mode change.
-        final IntentFilter filter = new IntentFilter();
-        filter.addAction(AudioManager.RINGER_MODE_CHANGED_ACTION);
-        registerReceiver(mRingerModeChangeReceiver, filter);
-
-        // Register to receive installation and removal of a dictionary pack.
-        final IntentFilter packageFilter = new IntentFilter();
-        packageFilter.addAction(Intent.ACTION_PACKAGE_ADDED);
-        packageFilter.addAction(Intent.ACTION_PACKAGE_REMOVED);
-        packageFilter.addDataScheme(SCHEME_PACKAGE);
-        registerReceiver(mDictionaryPackInstallReceiver, packageFilter);
-        packageFilter.addAction(Intent.ACTION_PACKAGE_CHANGED); // Keyboard: Voice or a recognizer enabled or disabled
-        registerReceiver(mRecognizersChangeReceiver, packageFilter);
-
-        final IntentFilter newDictFilter = new IntentFilter();
-        newDictFilter.addAction(DictionaryPackConstants.NEW_DICTIONARY_INTENT_ACTION);
-        // RECEIVER_EXPORTED is necessary because apparently Android 15 (and others?) don't recognize if the sender and receiver are the same app, see https://github.com/HeliBorg/HeliBoard/pull/1756
-        ContextCompat.registerReceiver(this, mDictionaryPackInstallReceiver, newDictFilter, ContextCompat.RECEIVER_EXPORTED);
-
-        final IntentFilter restartAfterUnlockFilter = new IntentFilter();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N)
-            restartAfterUnlockFilter.addAction(Intent.ACTION_USER_UNLOCKED);
-        registerReceiver(mRestartAfterDeviceUnlockReceiver, restartAfterUnlockFilter);
-
-        final IntentFilter emojiSearchFilter = new IntentFilter();
-        emojiSearchFilter.addAction(EmojiSearchActivity.EMOJI_SEARCH_DONE_ACTION);
-        emojiSearchFilter.addAction(TranslateActivity.TRANSLATE_DONE_ACTION);
-        ContextCompat.registerReceiver(this, mEmojiSearchReceiver, emojiSearchFilter, ContextCompat.RECEIVER_NOT_EXPORTED);
+        mReceiver.register(this);
 
         StatsUtils.onCreate(mSettings.getCurrent(), mRichImm);
     }
@@ -737,8 +653,10 @@ public class LatinIME extends InputMethodService implements
      * @param locale the locale
      */
     // TODO: make sure the current settings always have the right locales, and read from them.
-    private void resetDictionaryFacilitator(@NonNull final Locale locale) {
-        final SettingsValues settingsValues = mSettings.getCurrent();
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/4034b46bb601271a77957fe083944fe719f3c239/app/src/main/java/helium314/keyboard/latin/LatinIME.java#resetDictionaryFacilitator
+    void resetDictionaryFacilitator(@NonNull Locale locale) { // package private: DictionaryReloadTest calls it
+        SettingsValues settingsValues = mSettings.getCurrent();
+        mReceiver.updateDictionaryObservers(this);
         try {
             mDictionaryFacilitator.resetDictionaries(this, locale,
                 settingsValues.mUseContactsDictionary, settingsValues.mUseAppsDictionary,
@@ -780,13 +698,7 @@ public class LatinIME extends InputMethodService implements
         mClipboardHistoryManager.onDestroy();
         mDictionaryFacilitator.closeDictionaries();
         mSettings.onDestroy();
-        if (foldableObserver != null)
-            foldableObserver.unregister(this);
-        unregisterReceiver(mRingerModeChangeReceiver);
-        unregisterReceiver(mDictionaryPackInstallReceiver);
-        unregisterReceiver(mRecognizersChangeReceiver);
-        unregisterReceiver(mRestartAfterDeviceUnlockReceiver);
-        unregisterReceiver(mEmojiSearchReceiver);
+        mReceiver.unregisterAll(this);
         mStatsUtilsManager.onDestroy(this /* context */);
         super.onDestroy();
         mHandler.removeCallbacksAndMessages(null);
@@ -1094,7 +1006,7 @@ public class LatinIME extends InputMethodService implements
                 currentSettingsValues.mGestureFloatingPreviewTextEnabled);
 
         // Keyboard: a field that asks for it (privateImeOptions, EmojiFirst) opens on the emoji page, switched as
-        // HeliBoard's onEmojiSearchDone does it, a beat later so that the keyboard's own reload cannot undo it
+        // HeliBoard's emoji search receiver (StuffReceiver) does it, a beat later so that the keyboard's own reload cannot undo it
         // (https://github.com/HeliBorg/HeliBoard/blob/main/app/src/main/java/helium314/keyboard/latin/LatinIME.java)
         if (EmojiFirst.wanted(editorInfo))
             mHandler.postDelayed(mKeyboardSwitcher::setEmojiKeyboard, 100);
@@ -1900,25 +1812,6 @@ public class LatinIME extends InputMethodService implements
     // boolean onKeyLongPress(final int keyCode, final KeyEvent event);
     // boolean onKeyMultiple(final int keyCode, final int count, final KeyEvent event);
 
-    // receive ringer mode change.
-    private final BroadcastReceiver mRingerModeChangeReceiver = new BroadcastReceiver() {
-        @Override
-        public void onReceive(final Context context, final Intent intent) {
-            final String action = intent.getAction();
-            if (AudioManager.RINGER_MODE_CHANGED_ACTION.equals(action)) {
-                boolean dnd;
-                try {
-                    dnd = android.provider.Settings.Global.getInt(context.getContentResolver(), "zen_mode") != 0;
-                } catch (android.provider.Settings.SettingNotFoundException e) {
-                    dnd = false;
-                    Log.w(TAG, "zen_mode setting not found, assuming disabled");
-                }
-                Log.i(TAG, "ringer mode changed, zen_mode on: "+dnd);
-                AudioAndHapticFeedbackManager.getInstance().onRingerModeChanged(dnd);
-            }
-        }
-    };
-
     public ClipboardHistoryManager getClipboardHistoryManager() {
         return mClipboardHistoryManager;
     }
@@ -1944,29 +1837,6 @@ public class LatinIME extends InputMethodService implements
                           .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_MULTIPLE_TASK));
     }
 
-    private void onEmojiSearchDone(Intent intent) {
-        Log.d(EmojiSearchActivityKt.TAG, "after activity closing. isEmojiSearch: " + isEmojiSearch() + ". Intent: " + intent +
-                (intent != null ? ". imeClosed: " + isImeClosed(intent) + ". selected emoji: " + getSelectedEmoji(intent) : ""));
-        if (intent != null && EmojiSearchActivity.EMOJI_SEARCH_DONE_ACTION.equals(intent.getAction()) && ! isEmojiSearch()) {
-            if (isImeClosed(intent)) {
-                requestHideSelf(0);
-            } else {
-                mHandler.postDelayed(mKeyboardSwitcher::setEmojiKeyboard, 100);
-                if (intent.hasExtra(EmojiSearchActivity.EMOJI_KEY)) {
-                     onTextInput(intent.getStringExtra(EmojiSearchActivity.EMOJI_KEY));
-                }
-            }
-        }
-    }
-
-    private static boolean isImeClosed(Intent intent) {
-        return intent.getBooleanExtra(EmojiSearchActivity.IME_CLOSED_KEY, false);
-    }
-
-    private static String getSelectedEmoji(Intent intent) {
-        return intent.getStringExtra(EmojiSearchActivity.EMOJI_KEY);
-    }
-
     public boolean isEmojiSearch() {
         return getEmojiSearchActivityHeight() > 0;
     }
@@ -1976,7 +1846,7 @@ public class LatinIME extends InputMethodService implements
     }
 
     // Keyboard: the Translate panel. launchTranslate, onTranslateDone, isTranslate and getTranslateActivityHeight are
-    // launchEmojiSearch, onEmojiSearchDone, isEmojiSearch and getEmojiSearchActivityHeight above, ported from HeliBoard's
+    // launchEmojiSearch, StuffReceiver's emoji search receiver, isEmojiSearch and getEmojiSearchActivityHeight above, ported from HeliBoard's
     // LatinIME.java (GPL-3.0) https://github.com/HeliBorg/HeliBoard/blob/main/app/src/main/java/helium314/keyboard/latin/LatinIME.java
     // the result handed back is the translation instead of an emoji
     public void launchTranslate() {
@@ -1995,10 +1865,10 @@ public class LatinIME extends InputMethodService implements
     private String mTranslateHostPackage;
     private final Runnable mPendingTranslationExpiry = () -> mPendingTranslation = null;
 
-    // onEmojiSearchDone above, with the text first: HeliBoard's LatinIME.onEmojiSearchDone (the result committed with
+    // StuffReceiver's emoji search receiver, with the text first: HeliBoard's LatinIME.onEmojiSearchDone (the result committed with
     // onTextInput only when !isEmojiSearch(), else dropped)
     // https://github.com/HeliBorg/HeliBoard/blob/main/app/src/main/java/helium314/keyboard/latin/LatinIME.java
-    private void onTranslateDone(Intent intent) {
+    void onTranslateDone(Intent intent) { // package private: StuffReceiver's emoji search receiver calls it
         final String text = intent.getStringExtra(TranslateActivity.TEXT_KEY);
         final boolean hasText = text != null && !text.isEmpty();
         // the field of the app must be the current one again, not the panel's
@@ -2018,7 +1888,7 @@ public class LatinIME extends InputMethodService implements
             requestHideSelf(0);
     }
 
-    // The same commit as onEmojiSearchDone's onTextInput, a beat after the app's field is current (HeliBoard's
+    // The same commit as the emoji search receiver's onTextInput, a beat after the app's field is current (HeliBoard's
     // onStartInputViewInternal posts setEmojiKeyboard after 100 ms the same way), only into the field of the app the
     // panel was opened from, and only once
     // https://github.com/HeliBorg/HeliBoard/blob/main/app/src/main/java/helium314/keyboard/latin/LatinIME.java

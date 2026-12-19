@@ -9,10 +9,8 @@ package helium314.keyboard.latin.dictionary;
 import static helium314.keyboard.latin.utils.DictionaryUtilsKt.createPersonalDictionaryRequest;
 
 import android.content.Context;
-import android.database.ContentObserver;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteException;
-import android.net.Uri;
 import android.provider.UserDictionary.Words;
 
 import com.android.inputmethod.latin.BinaryDictionary;
@@ -44,43 +42,23 @@ public class UserBinaryDictionary extends ExpandableBinaryDictionary {
     };
     public static final String NAME = "userunigram";
 
-    private ContentObserver mObserver;
     final private boolean mAlsoUseMoreRestrictiveLocales;
 
-    protected UserBinaryDictionary(final Context context, final Locale locale,
-                                   final boolean alsoUseMoreRestrictiveLocales,
-                                   final File dictFile, final String name) {
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/2908e6c82f66c3a0f68fceb105ee6c955af08991/app/src/main/java/helium314/keyboard/latin/dictionary/UserBinaryDictionary.java
+    // and 4034b46's, where the observer is StuffReceiver's
+    protected UserBinaryDictionary(Context context, Locale locale, boolean alsoUseMoreRestrictiveLocales, File dictFile, String name) {
         super(context, getDictName(name, locale, dictFile), locale, TYPE_USER, dictFile);
         mAlsoUseMoreRestrictiveLocales = alsoUseMoreRestrictiveLocales;
 
-        mObserver = new ContentObserver(null) {
-            @Override
-            public void onChange(final boolean self, final Uri uri) {
-                setNeedsToRecreate();
-            }
-        };
-        context.getContentResolver().registerContentObserver(Words.CONTENT_URI, true, mObserver);
         reloadDictionaryIfRequired();
     }
 
-    public static UserBinaryDictionary getDictionary(
-            final Context context, final Locale locale, final File dictFile, final String dictNamePrefix) {
-        return new UserBinaryDictionary(context, locale, false, dictFile, dictNamePrefix + NAME);
-        // Keyboard: also more restrictive locales, as upstream 2908e6c (true there)
-    }
-
-    @Override
-    public synchronized void close() {
-        if (mObserver != null) {
-            mContext.getContentResolver().unregisterContentObserver(mObserver);
-            mObserver = null;
-        }
-        super.close();
+    public static UserBinaryDictionary getDictionary(Context context, Locale locale, File dictFile, String dictNamePrefix) {
+        return new UserBinaryDictionary(context, locale, true, dictFile, dictNamePrefix + NAME);
     }
 
     @Override
     public void loadInitialContentsLocked() {
-        // Keyboard: https://raw.githubusercontent.com/HeliBorg/HeliBoard/2908e6c82f66c3a0f68fceb105ee6c955af08991/app/src/main/java/helium314/keyboard/latin/dictionary/UserBinaryDictionary.java#loadInitialContentsLocked
         try {
             var requestAndArgs = createPersonalDictionaryRequest(mLocale, mAlsoUseMoreRestrictiveLocales);
             if (DebugFlags.DEBUG_ENABLED)

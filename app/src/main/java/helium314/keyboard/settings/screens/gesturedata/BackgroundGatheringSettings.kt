@@ -66,7 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.edit
 import androidx.core.graphics.drawable.toBitmap
-import helium314.keyboard.latin.AppsManager
+import helium314.keyboard.latin.utils.AppsUtils
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.utils.DeleteButton
 import helium314.keyboard.latin.utils.GestureDataGatheringSettings
@@ -238,7 +238,7 @@ fun BackgroundGatheringSettings() {
     val scope = rememberCoroutineScope()
     LaunchedEffect(packageInfos) {
         if (packageInfos.isEmpty())
-            scope.launch(Dispatchers.IO) { packageInfos = AppsManager(ctx).getPackagesWithNameAndIcon() }
+            scope.launch(Dispatchers.IO) { packageInfos = AppsUtils.getPackagesWithNameAndIcon(ctx.packageManager) }
     }
     if (showIncludedAppsDialog) {
         var defaultInclude by remember { mutableStateOf(getAppIncludeByDefault(ctx)) }
