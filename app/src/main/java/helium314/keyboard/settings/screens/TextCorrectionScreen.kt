@@ -37,6 +37,7 @@ import helium314.keyboard.settings.SettingsWithoutKey
 import helium314.keyboard.latin.utils.Theme
 import helium314.keyboard.settings.dialogs.ConfirmationDialog
 import helium314.keyboard.settings.dialogs.DeleteLearnedWordsDialog
+import helium314.keyboard.settings.dialogs.ForgetTapZonesDialog
 import helium314.keyboard.settings.initPreview
 import helium314.keyboard.settings.preferences.Preference
 import helium314.keyboard.settings.preferences.SwitchPreference
@@ -99,6 +100,8 @@ fun TextCorrectionScreen(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
             Settings.PREF_SPELLCHECK_SUGGEST else null,
         SettingsWithoutKey.DELETE_LEARNED_WORDS,
+        Settings.PREF_TOUCH_LEARNING, // Keyboard: point 52, the keys' learning of where the user taps
+        SettingsWithoutKey.FORGET_TAP_ZONES,
     )
     SearchSettingsScreen(
         onClickBack = onClickBack,
@@ -122,6 +125,18 @@ fun createCorrectionSettings(context: Context) = listOf(
             onClick = { showDialog = true },
         )
         if (showDialog) DeleteLearnedWordsDialog { showDialog = false }
+    },
+    // Keyboard: point 52, the tap zones' switch, then its row opening ForgetTapZonesDialog as the row above
+    Setting(context, Settings.PREF_TOUCH_LEARNING, R.string.tile_tap_zones, R.string.tile_tap_zones_summary) {
+        SwitchPreference(it, Defaults.PREF_TOUCH_LEARNING)
+    },
+    Setting(context, SettingsWithoutKey.FORGET_TAP_ZONES, R.string.forget_tap_zones) {
+        var showDialog by rememberSaveable { mutableStateOf(false) }
+        Preference(
+            name = stringResource(R.string.forget_tap_zones),
+            onClick = { showDialog = true },
+        )
+        if (showDialog) ForgetTapZonesDialog { showDialog = false }
     },
     Setting(context, Settings.PREF_BLOCK_POTENTIALLY_OFFENSIVE,
         R.string.prefs_block_potentially_offensive_title, R.string.prefs_block_potentially_offensive_summary

@@ -35,6 +35,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathParser
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.ui.component.FloatingFrame
 import helium314.keyboard.latin.ui.component.FloatingTop
@@ -177,6 +181,29 @@ class SettingsScreenshotTest : ScreenshotBase() {
         )
     }
 
+    // Points 52 and 54: one test per state, as forYouScreenPopulatedFeed and forYouScreenTopicSelection:
+    // https://raw.githubusercontent.com/android/nowinandroid/main/feature/foryou/impl/src/test/kotlin/com/google/samples/apps/nowinandroid/feature/foryou/impl/ForYouScreenScreenshotTests.kt#ForYouScreenScreenshotTests
+    @Test
+    fun draftTouchTilesKeyboard() = captureMultiDevice("settings_touch_draft_keyboard") { DraftTiles(open = "keyboard", touch = true) }
+
+    // https://raw.githubusercontent.com/android/nowinandroid/main/feature/foryou/impl/src/test/kotlin/com/google/samples/apps/nowinandroid/feature/foryou/impl/ForYouScreenScreenshotTests.kt#ForYouScreenScreenshotTests
+    @Test
+    fun draftTouchTilesTyping() = captureMultiDevice("settings_touch_draft_typing") { DraftTiles(open = "typing", touch = true) }
+
+    // The confirmation as DeleteLearnedWordsDialog draws it (ThreeButtonAlertDialog), no checkbox; a state as
+    // forYouScreenLoading:
+    // https://raw.githubusercontent.com/android/nowinandroid/main/feature/foryou/impl/src/test/kotlin/com/google/samples/apps/nowinandroid/feature/foryou/impl/ForYouScreenScreenshotTests.kt#ForYouScreenScreenshotTests
+    @Test
+    fun draftForgetTapZones() = captureMultiDevice("settings_touch_draft_forget") {
+        ThreeButtonAlertDialog(
+            onDismissRequest = {},
+            onConfirmed = {},
+            confirmButtonText = stringResource(R.string.forget),
+            title = { Text(stringResource(R.string.forget_tap_zones)) },
+            content = { Text(stringResource(R.string.forget_tap_zones_message)) }
+        )
+    }
+
     @Test
     fun about() = captureMultiDevice("settings_about") { AboutScreen {} }
 
@@ -295,7 +322,13 @@ class SettingsScreenshotTest : ScreenshotBase() {
 // Taken from QSTileViewImpl (a tile's label and secondaryLabel):
 // https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/packages/SystemUI/src/com/android/systemui/qs/tileimpl/QSTileViewImpl.kt
 @Composable
-private fun DraftSettingsTiles() {
+private fun DraftSettingsTiles() = DraftTiles(open = "keyboard", touch = false)
+
+// Points 52 and 54: DraftSettingsTiles with the two new tiles, [open] the section shown first. A private composable
+// per state as ForYouScreenTopicSelection and ForYouScreenPopulatedAndLoading:
+// https://raw.githubusercontent.com/android/nowinandroid/main/feature/foryou/impl/src/test/kotlin/com/google/samples/apps/nowinandroid/feature/foryou/impl/ForYouScreenScreenshotTests.kt#ForYouScreenScreenshotTests
+@Composable
+private fun DraftTiles(open: String, touch: Boolean) {
     val sections = listOf(
         SettingsSection("keyboard", stringResource(R.string.section_keyboard), AppIcons.Keyboard),
         SettingsSection("typing", stringResource(R.string.section_typing), AppIcons.Spellcheck),
@@ -312,7 +345,10 @@ private fun DraftSettingsTiles() {
                 value = stringResource(R.string.style_name_Glass), summary = stringResource(R.string.tile_appearance_summary), onClick = {}),
             SettingsSwitchTile("left_handed", stringResource(R.string.tile_left_handed), stringResource(R.string.tile_left_handed), AppIcons.FrontHand,
                 summary = stringResource(R.string.tile_left_handed_summary), checked = false, onChange = {})
-        ),
+        ) + (if (!touch) emptyList() else listOf(
+            SettingsSwitchTile("sparkle", stringResource(R.string.tile_sparkle), stringResource(R.string.main_sparkle), AppIcons.AutoAwesome,
+                summary = stringResource(R.string.tile_sparkle_summary), checked = Defaults.PREF_KEY_SPARKLE, onChange = {})
+        )),
         "typing" to listOf<SettingsTile>(
             SettingsSwitchTile("auto_cap", stringResource(R.string.tile_capitals), stringResource(R.string.auto_cap), AppIcons.MatchCase,
                 summary = stringResource(R.string.tile_capitals_summary), checked = Defaults.PREF_AUTO_CAP, onChange = {}),
@@ -328,6 +364,10 @@ private fun DraftSettingsTiles() {
                 summary = stringResource(R.string.tile_double_space_summary), checked = Defaults.PREF_KEY_USE_DOUBLE_SPACE_PERIOD, onChange = {}),
             SettingsSwitchTile("glide", stringResource(R.string.tile_glide), stringResource(R.string.main_glide_typing), AppIcons.Gesture,
                 summary = stringResource(R.string.tile_glide_summary), checked = Defaults.PREF_GESTURE_INPUT, onChange = {}),
+            *(if (!touch) emptyArray() else arrayOf<SettingsTile>(
+                SettingsSwitchTile("touch_learning", stringResource(R.string.tile_tap_zones), stringResource(R.string.tile_tap_zones), AppIcons.TouchApp,
+                    summary = stringResource(R.string.tile_tap_zones_summary), checked = Defaults.PREF_TOUCH_LEARNING, onChange = {})
+            )),
             SettingsSwitchTile("key_preview", stringResource(R.string.tile_key_preview), stringResource(R.string.main_key_preview), AppIcons.Visibility,
                 summary = stringResource(R.string.tile_key_preview_summary), checked = Defaults.PREF_POPUP_ON, onChange = {})
         ),
@@ -346,8 +386,8 @@ private fun DraftSettingsTiles() {
                 value = "", summary = stringResource(R.string.tile_more_settings_summary), onClick = {})
         )
     )
-    var openId by remember { mutableStateOf<String?>("keyboard") }
-    var sectionId by remember { mutableStateOf("keyboard") }
+    var openId by remember { mutableStateOf<String?>(open) }
+    var sectionId by remember { mutableStateOf(open) }
     // The page's own search shell (back, title, search over every setting) around the tiles
     SearchSettingsScreen(onClickBack = {}, title = stringResource(R.string.ime_settings), settings = emptyList()) {
         val padding = LocalFloatingPadding.current

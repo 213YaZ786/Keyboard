@@ -114,7 +114,15 @@ fun MainSettingsScreen(
             SettingsSwitchTile("left_handed", stringResource(R.string.tile_left_handed), stringResource(R.string.tile_left_handed), AppIcons.FrontHand,
                 summary = stringResource(R.string.tile_left_handed_summary),
                 checked = prefs.getBoolean(Settings.PREF_LEFT_HANDED, Defaults.PREF_LEFT_HANDED),
-                onChange = { prefs.edit { putBoolean(Settings.PREF_LEFT_HANDED, it) }; edits++ })
+                onChange = { prefs.edit { putBoolean(Settings.PREF_LEFT_HANDED, it) }; edits++ }),
+            // point 54: the ripple on a pressed key, off by default; the keyboard rebuilt as the predictions tile does
+            SettingsSwitchTile("sparkle", stringResource(R.string.tile_sparkle), stringResource(R.string.main_sparkle), AppIcons.AutoAwesome,
+                summary = stringResource(R.string.tile_sparkle_summary),
+                checked = prefs.getBoolean(Settings.PREF_KEY_SPARKLE, Defaults.PREF_KEY_SPARKLE),
+                onChange = {
+                    prefs.edit { putBoolean(Settings.PREF_KEY_SPARKLE, it) }; edits++
+                    KeyboardSwitcher.getInstance().setThemeNeedsReload()
+                })
         ),
         "typing" to listOfNotNull(
             SettingsSwitchTile("auto_cap", stringResource(R.string.tile_capitals), stringResource(R.string.auto_cap), AppIcons.MatchCase,
@@ -151,6 +159,11 @@ fun MainSettingsScreen(
                     checked = prefs.getBoolean(Settings.PREF_GESTURE_INPUT, Defaults.PREF_GESTURE_INPUT),
                     onChange = { prefs.edit { putBoolean(Settings.PREF_GESTURE_INPUT, it) }; edits++ })
             else null,
+            // point 52: the keys' learning of where the user taps, AdaptKey's d474_touch_learning
+            SettingsSwitchTile("touch_learning", stringResource(R.string.tile_tap_zones), stringResource(R.string.tile_tap_zones), AppIcons.TouchApp,
+                summary = stringResource(R.string.tile_tap_zones_summary),
+                checked = prefs.getBoolean(Settings.PREF_TOUCH_LEARNING, Defaults.PREF_TOUCH_LEARNING),
+                onChange = { prefs.edit { putBoolean(Settings.PREF_TOUCH_LEARNING, it) }; edits++ }),
             SettingsSwitchTile("key_preview", stringResource(R.string.tile_key_preview), stringResource(R.string.main_key_preview), AppIcons.Visibility,
                 summary = stringResource(R.string.tile_key_preview_summary),
                 checked = prefs.getBoolean(Settings.PREF_POPUP_ON, Defaults.PREF_POPUP_ON),

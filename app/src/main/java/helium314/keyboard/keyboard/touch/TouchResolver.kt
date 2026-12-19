@@ -66,7 +66,7 @@ object TouchResolver {
             installSeedAnchors()
         }
 
-    // not ported: CalibrationActivity (platform: no calibration screen exists in this app yet)
+    // not ported: CalibrationActivity's typing pattern page (point 52: only its reset is taken)
     // not ported: backspace sticky zone (platform: no sticky backspace setting exists in this app yet)
 
     /** A key whose code is a character (HeliBoard: from the space code up; below it are Enter and the function codes). */
@@ -152,6 +152,14 @@ object TouchResolver {
             }
         }
     }
+
+    // https://raw.githubusercontent.com/m-froehlich/adaptkey/main/app/src/main/kotlin/de/froehlichmedia/adaptkey/keyboard/AdaptKeyboardView.kt#seedGeometry
+    // The reset's geometry (CalibrationActivity's keyboard.seedGeometry()): the live keyboard's, empty when none is attached.
+    internal fun seedGeometry(): List<OffsetModel.Candidate> = live?.let { seedGeometry(it) } ?: emptyList()
+
+    // https://raw.githubusercontent.com/m-froehlich/adaptkey/main/app/src/main/kotlin/de/froehlichmedia/adaptkey/keyboard/AdaptKeyboardView.kt#charKeyGeometry
+    // The reset's reference geometry (CalibrationActivity's keyboard.charKeyGeometry()), empty when no keyboard is attached.
+    internal fun charKeyGeometry(): List<OffsetModel.Candidate> = live?.let { charKeyGeometry(it) } ?: emptyList()
 
     // https://raw.githubusercontent.com/m-froehlich/adaptkey/main/app/src/main/kotlin/de/froehlichmedia/adaptkey/keyboard/AdaptKeyboardView.kt#keyGeometryFor
     private fun keyGeometryFor(live: Live, code: Int): OffsetModel.Candidate? {

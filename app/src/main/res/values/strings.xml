@@ -1456,6 +1456,14 @@ New dictionary:
     <string name="tile_double_space_summary">Two spaces make a period</string>
     <string name="tile_glide">Glide</string>
     <string name="tile_glide_summary">Type by sliding over the letters</string>
+    <string name="tile_sparkle">Sparkle</string>
+    <string name="main_sparkle">Sparkle on press</string>
+    <string name="tile_sparkle_summary">A ripple on the key you press</string>
+    <string name="tile_tap_zones">Tap zones</string>
+    <string name="tile_tap_zones_summary">Keys learn where you tap</string>
+    <string name="forget_tap_zones">Forget tap zones</string>
+    <string name="forget_tap_zones_message">Keys go back to their drawn size.</string>
+    <string name="forget">Forget</string>
     <string name="tile_key_preview">Key preview</string>
     <string name="tile_key_preview_summary">The letter over the finger</string>
     <string name="tile_dictation">Dictation</string>

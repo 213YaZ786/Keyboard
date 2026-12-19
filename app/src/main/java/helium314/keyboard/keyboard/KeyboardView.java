@@ -47,9 +47,11 @@ import helium314.keyboard.latin.common.ColorType;
 import helium314.keyboard.latin.common.Colors;
 import helium314.keyboard.latin.common.Constants;
 import helium314.keyboard.latin.common.StringUtilsKt;
+import helium314.keyboard.latin.settings.Defaults;
 import helium314.keyboard.latin.settings.Settings;
 import helium314.keyboard.latin.suggestions.MoreSuggestions;
 import helium314.keyboard.latin.suggestions.MoreSuggestionsView;
+import helium314.keyboard.latin.utils.KtxKt;
 import helium314.keyboard.latin.utils.TypefaceUtils;
 
 import java.util.ArrayList;
@@ -535,7 +537,9 @@ public class KeyboardView extends View {
      * View.invalidate(l, t, r, b), https://developer.android.com/reference/android/view/View#invalidate(int,%20int,%20int,%20int)
      */
     protected final void enableKeySparkle() {
-        if (!mColors.getThemeStyle().equals(STYLE_GLASS) || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return;
+        // point 54: the ripple is a setting, off by default (read at each view's creation, a theme reload rebuilds the view)
+        final boolean wanted = KtxKt.prefs(getContext()).getBoolean(Settings.PREF_KEY_SPARKLE, Defaults.PREF_KEY_SPARKLE);
+        if (!wanted || !mColors.getThemeStyle().equals(STYLE_GLASS) || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return;
         mKeySparkle = KeySparkle.forColors(getContext(), mColors, key -> {
             final int x = key.getX() + getPaddingLeft();
             final int y = key.getY() + getPaddingTop();

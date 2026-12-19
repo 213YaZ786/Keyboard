@@ -60,6 +60,7 @@ fun AppearanceScreen(
     val items = listOf(
         R.string.settings_screen_theme,
         SettingsWithoutKey.GLASS_EFFECTS, // Keyboard: the suite's switch, first of the theme, in place of the style list
+        Settings.PREF_KEY_SPARKLE, // Keyboard: point 54, where the style setting is
         Settings.PREF_ICON_STYLE,
         Settings.PREF_ACCENT_SHIFTED_ICON,
         Settings.PREF_CUSTOM_ICON_NAMES,
@@ -141,6 +142,10 @@ fun createAppearanceSettings(context: Context) = listOf(
                 onCheckedChange = { switched(it) },
             )
         }
+    },
+    // Keyboard: point 54, the ripple on a pressed key; the keyboard is rebuilt as the Glass switch above does
+    Setting(context, Settings.PREF_KEY_SPARKLE, R.string.main_sparkle, R.string.tile_sparkle_summary) {
+        SwitchPreference(it, Defaults.PREF_KEY_SPARKLE) { KeyboardSwitcher.getInstance().setThemeNeedsReload() }
     },
     Setting(context, Settings.PREF_ICON_STYLE, R.string.icon_style) { setting ->
         val ctx = LocalContext.current

@@ -70,6 +70,7 @@ private fun createSettings(context: Context) = createAboutSettings(context) + cr
 object SettingsWithoutKey {
     const val EDIT_PERSONAL_DICTIONARY = "edit_personal_dictionary"
     const val DELETE_LEARNED_WORDS = "delete_learned_words" // Keyboard
+    const val FORGET_TAP_ZONES = "forget_tap_zones" // Keyboard: point 52
     const val UPDATE_SOURCE = "update_source" // Keyboard: Modules' UpdateSourceRow
     const val GLASS_EFFECTS = "glass_effects" // Keyboard: the suite's Glass effects, the style Glass or Material
     const val GUIDE = "guide"
