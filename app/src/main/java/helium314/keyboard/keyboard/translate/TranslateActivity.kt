@@ -36,7 +36,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -236,7 +236,7 @@ class TranslateActivity : ComponentActivity() {
         // A phone on its side (under 480 dp high) has a gap of about a quarter of its height above the keys: one row of
         // pills, then the field, the translation and Insert side by side
         val compact = windowHeight < 480.dp
-        val maxPanel = if (compact) windowHeight * 0.26f else minOf(PANEL_MAX_HEIGHT, windowHeight * 0.55f)
+        val maxPanel = if (compact) windowHeight * 0.30f else minOf(PANEL_MAX_HEIGHT, windowHeight * 0.55f)
         // measured once per window height (a turn of the screen measures again); the bound announces it until then,
         // and it is the height the first layout takes, so the private IME options never change under the field
         var measuredPx by remember(windowHeight) { mutableIntStateOf(0) }
@@ -287,7 +287,7 @@ class TranslateActivity : ComponentActivity() {
         }
 
         Box(
-            modifier = Modifier.fillMaxSize().background(Color(0x80000000))
+            modifier = Modifier.fillMaxSize().background(scheme.scrim.copy(alpha = 0.32f)) // ScrimTokens: scrim at 0.32, https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/ScrimTokens.kt
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { finish() }
                 .windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets(bottom = panelHeight))),
             contentAlignment = Alignment.BottomCenter
@@ -300,7 +300,8 @@ class TranslateActivity : ComponentActivity() {
                         if (measuredPx == 0) measuredPx = it.size.height
                         onPanelPositioned(it.localToScreen(Offset(0f, it.size.height.toFloat())).y.toInt(), navigationBarBottom)
                     }
-                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    // corners by role, https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Shapes.kt
+                    .clip(MaterialTheme.shapes.extraLarge.copy(bottomStart = CornerSize(0), bottomEnd = CornerSize(0)))
                     .glassGround(LocalGlass.current, scheme.background)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { },
                 contentAlignment = Alignment.TopCenter
@@ -310,14 +311,15 @@ class TranslateActivity : ComponentActivity() {
                         .padding(start = 16.dp, end = 16.dp, top = if (compact) 8.dp else 16.dp, bottom = if (compact) 6.dp else 12.dp),
                     verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp)
                 ) {
-                    val pill = if (compact) 40.dp else 48.dp
+                    // minimumInteractiveComponentSize: 48 dp, https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/InteractiveComponentSize.kt
+                    val pill = 48.dp
                     val focusRequester = remember { FocusRequester() }
                     // the field the keyboard types into
                     val fieldZone: @Composable (Modifier) -> Unit = { modifier ->
-                        ZoneSurface(shape = RoundedCornerShape(20.dp), modifier = modifier) {
+                        ZoneSurface(shape = MaterialTheme.shapes.large, modifier = modifier) {
                             Box(Modifier.padding(horizontal = 16.dp, vertical = if (compact) 8.dp else 12.dp)) {
                                 if (text.text.isEmpty())
-                                    Text(stringResource(R.string.translate_hint), color = scheme.onSurface.copy(alpha = 0.6f), style = MaterialTheme.typography.bodyLarge)
+                                    Text(stringResource(R.string.translate_hint), color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
                                 BasicTextField(
                                     value = text,
                                     onValueChange = {
@@ -344,7 +346,7 @@ class TranslateActivity : ComponentActivity() {
                     }
                     // the live translation
                     val resultZone: @Composable (Modifier) -> Unit = { modifier ->
-                        ZoneSurface(shape = RoundedCornerShape(20.dp), modifier = modifier) {
+                        ZoneSurface(shape = MaterialTheme.shapes.large, modifier = modifier) {
                             Box(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = if (compact) 8.dp else 12.dp)) {
                                 Result(request.text.isEmpty(), shown)
                             }
@@ -416,7 +418,7 @@ class TranslateActivity : ComponentActivity() {
     }
 
     /**
-     * A language pill: a glass zone (ZoneSurface) with the chosen one on the accent, 48 dp high (40 when compact).
+     * A language pill: a glass zone (ZoneSurface) with the chosen one on the accent, 48 dp high.
      * The selected state and its semantics as Material 3's FilterChip, drawn in glass instead
      * https://cs.android.com/androidx/platform/frameworks/support/+/androidx-main:compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Chip.kt
      */
