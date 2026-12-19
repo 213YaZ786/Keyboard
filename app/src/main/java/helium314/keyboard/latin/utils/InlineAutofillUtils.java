@@ -73,12 +73,13 @@ public class InlineAutofillUtils {
                 .setTitleStyle(
                         new TextViewStyle.Builder()
                                 .setTextColor(chipTextColor)
-                                .setTextSize(12)
+                                // title 16 sp, subtitle 14 sp, as https://raw.githubusercontent.com/androidx/androidx/androidx-main/autofill/autofill/src/main/java/androidx/autofill/inline/v1/InlineSuggestionUi.java#InlineSuggestionUi
+                                .setTextSize(16)
                                 .build())
                 .setSubtitleStyle(
                         new TextViewStyle.Builder()
                                 .setTextColor(chipTextHintColor)
-                                .setTextSize(10)
+                                .setTextSize(14)
                                 .build())
                 .setEndIconStyle(new ImageViewStyle.Builder().setLayoutMargin(0, 0, 0, 0).build())
                 .build();

@@ -15,8 +15,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import helium314.keyboard.latin.ui.component.DropdownMenuGroup
+import helium314.keyboard.latin.ui.component.DropdownMenuItemContent
+import helium314.keyboard.latin.ui.component.GlassMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -133,15 +134,19 @@ fun <T>DropDownField(
                 extraButton()
         }
     }
-    DropdownMenu(
+    // the kit's GlassMenu, its group and rows, as Material's DropdownMenu and DropdownMenuItem
+    // https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Menu.kt#DropdownMenu
+    GlassMenu(
         expanded = expanded,
         onDismissRequest = { expanded = false }
     ) {
-        items.forEach {
-            DropdownMenuItem(
-                text = { itemContent(it) },
-                onClick = { expanded = false; onSelected(it) }
-            )
+        DropdownMenuGroup(0, 1) {
+            items.forEach {
+                DropdownMenuItemContent(
+                    selected = false,
+                    interaction = Modifier.clickable { expanded = false; onSelected(it) }
+                ) { itemContent(it) }
+            }
         }
     }
 }

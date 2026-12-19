@@ -109,12 +109,10 @@ fun LayoutEditDialog(
             errorJob?.cancel()
             if (!valid) {
                 errorJob = scope.launch {
-                    val message = Log.getLog(10)
-                        .lastOrNull { it.tag == "LayoutUtilsCustom" }?.message
-                        ?.split("\n")?.take(2)?.joinToString("\n")
                     delay(3000)
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(ctx, res.getString(R.string.layout_error, message), Toast.LENGTH_LONG).show()
+                        // plain line only; checkLayout already logs the details
+                        Toast.makeText(ctx, res.getString(R.string.layout_error_plain), Toast.LENGTH_LONG).show()
                     }
                 }
             }

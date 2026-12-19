@@ -89,9 +89,8 @@ fun BackupRestorePreference(setting: Setting) {
     }
     if (error != null) {
         InfoDialog(
-            if (error!!.startsWith("b"))
-                stringResource(R.string.backup_error, error!!.drop(1))
-            else stringResource(R.string.restore_error, error!!.drop(1))
+            if (error!!.startsWith("b")) stringResource(R.string.backup_failed)
+            else stringResource(R.string.restore_failed)
         ) { error = null }
     }
 }
@@ -164,8 +163,8 @@ private fun backupLauncher(onError: (String) -> Unit): ManagedActivityResultLaun
                     zipStream.close()
                 }
             } catch (t: Throwable) {
-                onError("b" + t.message)
-                Log.w("AdvancedScreen", "error during backup", t)
+                onError("b") // one plain line; the throwable goes to the log
+                Log.w("BackupRestorePreference","error during backup", t)
             } finally {
                 wait.countDown()
             }
@@ -280,8 +279,8 @@ private fun restoreLauncher(onError: (String) -> Unit): ManagedActivityResultLau
                         }
                     }
                 }
-                onError("r" + t.message)
-                Log.w("AdvancedScreen", "error during restore", t)
+                onError("r") // one plain line; the throwable goes to the log
+                Log.w("BackupRestorePreference","error during restore", t)
             } finally {
                 wait.countDown()
             }

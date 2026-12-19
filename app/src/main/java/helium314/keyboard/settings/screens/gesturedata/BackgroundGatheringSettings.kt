@@ -122,7 +122,8 @@ fun BackgroundGatheringSettings() {
             val allowedCount = if (getAppIncludeByDefault(ctx)) packageInfos.size - filteredAppExclusionCount
                 else filteredAppExclusionCount
             val allowedCountText = if (packageInfos.isEmpty()) "" else allowedCount.toString()
-            Text(stringResource(R.string.gesture_data_background_gathering_allowed_apps, allowedCountText), style = MaterialTheme.typography.bodySmall)
+            // bodyMedium, 14 sp: https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/TypeScaleTokens.kt#BodyMediumSize
+            Text(stringResource(R.string.gesture_data_background_gathering_allowed_apps, allowedCountText), style = MaterialTheme.typography.bodyMedium)
         }
         GlassSwitch( // Keyboard: the glass switch of Modules
             checked = backgroundGathering,
@@ -149,7 +150,8 @@ fun BackgroundGatheringSettings() {
     ) {
         Column {
             Text(stringResource(R.string.gesture_data_background_gathering_manual_save))
-            Text(stringResource(R.string.gesture_data_background_gathering_manual_save_summary), style = MaterialTheme.typography.bodySmall)
+            // bodyMedium, 14 sp: https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/TypeScaleTokens.kt#BodyMediumSize
+            Text(stringResource(R.string.gesture_data_background_gathering_manual_save_summary), style = MaterialTheme.typography.bodyMedium)
         }
         GlassSwitch(backgroundGatheringManuelSave, { backgroundGatheringManuelSave = it; GestureDataGatheringSettings.setDiscardByDefault(ctx, it) }) // Keyboard: the glass switch of Modules
     }

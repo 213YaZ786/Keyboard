@@ -301,6 +301,9 @@
     <string name="backup_restore_message">Save or load from file. Warning: restore will overwrite existing data</string>
     <!-- Error message for backup -->
     <string name="backup_error">Backup error: %s</string>
+    <string name="backup_failed">Backup failed</string>
+    <string name="restore_failed">Restore failed</string>
+    <string name="layout_error_plain">Layout error</string>
     <!-- Error message for restore, %s is replaced by the error message -->
     <string name="restore_error">Error restoring the backup: %s</string>
     <!-- backup button -->

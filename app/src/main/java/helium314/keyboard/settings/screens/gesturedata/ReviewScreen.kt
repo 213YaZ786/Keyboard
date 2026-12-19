@@ -28,8 +28,14 @@ import helium314.keyboard.latin.ui.component.EmptyZone
 import helium314.keyboard.latin.ui.component.GlassCheck
 import helium314.keyboard.latin.ui.component.PageGutter
 import helium314.keyboard.latin.ui.component.QuietButton
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import helium314.keyboard.latin.ui.component.DropdownMenuGroup
+import helium314.keyboard.latin.ui.component.DropdownMenuItem
+import helium314.keyboard.latin.ui.component.FloatingAction
+import helium314.keyboard.latin.ui.component.FloatingFrame
+import helium314.keyboard.latin.ui.component.FloatingTop
+import helium314.keyboard.latin.ui.component.GlassMenu
+import helium314.keyboard.latin.ui.component.TitlePill
+import helium314.keyboard.latin.ui.icon.AppIcons
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -42,7 +48,6 @@ import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -166,7 +171,8 @@ fun ReviewScreen(
                 }
             }
             CompositionLocalProvider(
-                LocalTextStyle provides MaterialTheme.typography.bodySmall
+                // bodyMedium, 14 sp: https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/TypeScaleTokens.kt#BodyMediumSize
+                LocalTextStyle provides MaterialTheme.typography.bodyMedium
             ) {
                 Text(stringResource(R.string.gesture_data_long_press_select_hint), Modifier.padding(horizontal = PageGutter))
             }
@@ -234,15 +240,6 @@ fun ReviewScreen(
                 LaunchedEffect(reverseSort, sortByName) {
                     setAndSortWords(gestureDataInfos)
                 }
-                TopBar(
-                    onClickBack,
-                    includeActive,
-                    { includeActive = it },
-                    includeBackground,
-                    { includeBackground = it },
-                    includeExported,
-                    { includeExported = it }
-                )
                 var showDateRangePicker by remember { mutableStateOf(false) }
                 val df = DateFormat.getDateInstance(DateFormat.SHORT)
                 HorizontalDivider()
@@ -272,10 +269,27 @@ fun ReviewScreen(
             }
         }
 
-        Column(Modifier.padding(innerPadding)) {
-            controlColumn()
-            HorizontalDivider()
-            dataColumn()
+        // the floating top takes the TopAppBar's place, https://raw.githubusercontent.com/HeliBorg/HeliBoard/main/app/src/main/java/helium314/keyboard/settings/screens/gesturedata/ReviewScreen.kt#L468-L519
+        // like it, it is outside the scaffold's content, so the data column is not covered in the wide layout
+        FloatingFrame(
+            bottom = 0.dp,
+            top = {
+                TopBar(
+                    onClickBack,
+                    includeActive,
+                    { includeActive = it },
+                    includeBackground,
+                    { includeBackground = it },
+                    includeExported,
+                    { includeExported = it }
+                )
+            }
+        ) { floatingPadding ->
+            Column(Modifier.padding(innerPadding).padding(top = floatingPadding.calculateTopPadding())) {
+                controlColumn()
+                HorizontalDivider()
+                dataColumn()
+            }
         }
     }
 }
@@ -314,7 +328,8 @@ private fun GestureDataEntry(
             if (gestureDataInfo.exported) stringResource(R.string.gesture_data_shared) else null
         ).joinToString(", ")
         CompositionLocalProvider(
-            LocalTextStyle provides MaterialTheme.typography.bodySmall,
+            // bodyMedium, 14 sp: https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/TypeScaleTokens.kt#BodyMediumSize
+            LocalTextStyle provides MaterialTheme.typography.bodyMedium,
             LocalContentColor provides if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
         ) {
             Text(text = infos, modifier = Modifier.padding(top = 2.dp))
@@ -469,54 +484,43 @@ private fun TopBar(
     setIncludeExported: (Boolean) -> Unit,
 ) {
     var infoDialog by remember { mutableStateOf(false) }
-    TopAppBar( // not in the scaffold, thus will not cover data column in wide screen layout
-        title = { Text(stringResource(R.string.gesture_data_review_screen_title)) },
-        navigationIcon = {
-            IconButton(onClick = onClickBack) {
-                Icon(
-                    painterResource(R.drawable.ic_arrow_back),
-                    stringResource(R.string.spoken_description_action_previous)
-                )
-            }
-        },
-        actions = {
+    // the TopAppBar of https://raw.githubusercontent.com/HeliBorg/HeliBoard/main/app/src/main/java/helium314/keyboard/settings/screens/gesturedata/ReviewScreen.kt#L468-L519
+    // as the kit's floating top: title pill, round back, round menu
+    FloatingTop(
+        title = null,
+        center = { TitlePill(stringResource(R.string.gesture_data_review_screen_title)) },
+        leading = { FloatingAction(AppIcons.ArrowBack, stringResource(R.string.spoken_description_action_previous), onClickBack) },
+        trailing = {
             Box {
                 var showMenu by remember { mutableStateOf(false) }
-                IconButton(
-                    onClick = { showMenu = true }
-                ) { Icon(painterResource(R.drawable.ic_arrow_left), "menu", Modifier.rotate(-90f)) }
-                DropdownMenu(
+                FloatingAction(AppIcons.More, stringResource(R.string.more_options), { showMenu = true })
+                // the kit's GlassMenu with its group, as SearchScreen.kt's TopWithMenu; same four rows, same order
+                GlassMenu(
                     expanded = showMenu,
                     onDismissRequest = { showMenu = false }
                 ) {
-                    DropdownMenuItem(
-                        text = { Row(verticalAlignment = Alignment.CenterVertically) {
-                            GlassCheck(includeActive, setIncludeActive) // Keyboard: the glass check of Modules
-                            Text(stringResource(R.string.gesture_data_show_active))
-                        } },
-                        onClick = { showMenu = false; setIncludeActive(!includeActive) }
-                    )
-                    DropdownMenuItem(
-                        text = { Row(verticalAlignment = Alignment.CenterVertically) {
-                            GlassCheck(includeBackground, setIncludeBackground) // Keyboard: the glass check of Modules
-                            Text(stringResource(R.string.gesture_data_show_background))
-                        } },
-                        onClick = { showMenu = false; setIncludeBackground(!includeBackground) }
-                    )
-                    DropdownMenuItem(
-                        text = { Row(verticalAlignment = Alignment.CenterVertically) {
-                            GlassCheck(includeExported, setIncludeExported) // Keyboard: the glass check of Modules
-                            Text(stringResource(R.string.gesture_data_include_shared))
-                        } },
-                        onClick = { showMenu = false; setIncludeExported(!includeExported) }
-                    )
-                    DropdownMenuItem(
-                        text = { Row(verticalAlignment = Alignment.CenterVertically) {
-                            GlassCheck(false, { showMenu = false; infoDialog = true }, Modifier.alpha(0f)) // just for alignment // Keyboard: the glass check of Modules
-                            Text(stringResource(R.string.gesture_data_background_gathering_info))
-                        } },
-                        onClick = { showMenu = false; infoDialog = true }
-                    )
+                    DropdownMenuGroup(0, 1) {
+                        DropdownMenuItem(
+                            text = stringResource(R.string.gesture_data_show_active),
+                            leadingIcon = { GlassCheck(includeActive, setIncludeActive) }, // Keyboard: the glass check of Modules
+                            onClick = { showMenu = false; setIncludeActive(!includeActive) }
+                        )
+                        DropdownMenuItem(
+                            text = stringResource(R.string.gesture_data_show_background),
+                            leadingIcon = { GlassCheck(includeBackground, setIncludeBackground) },
+                            onClick = { showMenu = false; setIncludeBackground(!includeBackground) }
+                        )
+                        DropdownMenuItem(
+                            text = stringResource(R.string.gesture_data_include_shared),
+                            leadingIcon = { GlassCheck(includeExported, setIncludeExported) },
+                            onClick = { showMenu = false; setIncludeExported(!includeExported) }
+                        )
+                        DropdownMenuItem(
+                            text = stringResource(R.string.gesture_data_background_gathering_info),
+                            leadingIcon = { GlassCheck(false, { showMenu = false; infoDialog = true }, Modifier.alpha(0f)) }, // just for alignment
+                            onClick = { showMenu = false; infoDialog = true }
+                        )
+                    }
                 }
             }
         }

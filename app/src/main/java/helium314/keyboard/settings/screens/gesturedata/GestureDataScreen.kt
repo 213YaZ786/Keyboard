@@ -45,7 +45,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import helium314.keyboard.latin.ui.component.QuietButton
 import androidx.compose.material3.TextField
-import androidx.compose.material3.TopAppBar
+import helium314.keyboard.latin.ui.component.FloatingAction
+import helium314.keyboard.latin.ui.component.FloatingFrame
+import helium314.keyboard.latin.ui.component.FloatingTop
+import helium314.keyboard.latin.ui.component.TitlePill
+import helium314.keyboard.latin.ui.icon.AppIcons
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -387,6 +391,26 @@ fun GestureDataScreen(
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom),
         bottomBar = { BottomBar(sessionWordCount + dbActiveWordCount > 0) { dbActiveWordCount = dao?.count(activeMode = true) ?: 0 } }
     ) { innerPadding ->
+        // The page scrolls under the kit's floating top in place of the TopAppBar of
+        // https://raw.githubusercontent.com/HeliBorg/HeliBoard/main/app/src/main/java/helium314/keyboard/settings/screens/gesturedata/GestureDataScreen.kt#L394-L405
+        FloatingFrame(
+            bottom = 0.dp,
+            scroll = scrollState,
+            top = {
+                if (!maybeNotEnoughSpace)
+                    FloatingTop(
+                        title = null,
+                        center = { TitlePill(stringResource(if (activeGathering) R.string.gesture_data_active else R.string.gesture_data_screen)) },
+                        leading = {
+                            FloatingAction(
+                                AppIcons.ArrowBack,
+                                stringResource(R.string.spoken_description_action_previous),
+                                { if (activeGathering) activeGathering = false else onClickBack() }
+                            )
+                        }
+                    )
+            }
+        ) { floatingPadding ->
         Column(
             modifier = Modifier
                 .verticalScroll(scrollState)
@@ -399,17 +423,7 @@ fun GestureDataScreen(
                 val top = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp() }
                 Spacer(Modifier.height(top))
             } else {
-                TopAppBar(
-                    title = { Text(stringResource(if (activeGathering) R.string.gesture_data_active else R.string.gesture_data_screen)) },
-                    navigationIcon = {
-                        IconButton(onClick = { if (activeGathering) activeGathering = false else onClickBack() }) {
-                            Icon(
-                                painterResource(R.drawable.ic_arrow_back),
-                                stringResource(R.string.spoken_description_action_previous)
-                            )
-                        }
-                    },
-                )
+                Spacer(Modifier.height(floatingPadding.calculateTopPadding()))
             }
             BackHandler(enabled = activeGathering) { activeGathering = false }
             if (activeGathering) { // AnimatedVisibility results in buggy behavior for some reason
@@ -475,6 +489,7 @@ fun GestureDataScreen(
                     SettingsDestination.navigateTo(SettingsDestination.DataReview)
                 }
             }
+        }
         }
     }
     // showing at top left in preview, but correctly on device

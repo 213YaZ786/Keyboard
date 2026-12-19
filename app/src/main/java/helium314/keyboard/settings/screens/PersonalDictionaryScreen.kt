@@ -88,8 +88,9 @@ fun PersonalDictionaryScreen(
             ) {
                 Column {
                     Text(it.word, style = MaterialTheme.typography.bodyLarge)
-                    val details = if (it.shortcut == null) it.weight.toString() else "${it.weight}  |  ${it.shortcut}"
-                    Text(details, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    // the shortcut only when there is one, no weight: https://raw.githubusercontent.com/LineageOS/android_packages_apps_Settings/lineage-23.0/src/com/android/settings/inputmethod/UserDictionarySettings.java#bindView
+                    if (!it.shortcut.isNullOrEmpty())
+                        Text(it.shortcut,style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.user_dict_settings_edit_dialog_title))
             }
