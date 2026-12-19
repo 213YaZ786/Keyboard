@@ -36,6 +36,8 @@ import androidx.annotation.Nullable;
 import androidx.core.view.inputmethod.InputConnectionCompat;
 import androidx.core.view.inputmethod.InputContentInfoCompat;
 
+import com.android.inputmethod.latin.BinaryDictionary;
+
 import helium314.keyboard.latin.common.Constants;
 import helium314.keyboard.latin.common.StringUtils;
 import helium314.keyboard.latin.common.StringUtilsKt;
@@ -63,8 +65,9 @@ public final class RichInputConnection implements PrivateCommandPerformer {
     private static final boolean DBG = false;
     private static final boolean DEBUG_PREVIOUS_TEXT = false;
     private static final boolean DEBUG_BATCH_NESTING = false;
-    private static final int NUM_CHARS_TO_GET_BEFORE_CURSOR = 40;
-    private static final int NUM_CHARS_TO_GET_AFTER_CURSOR = 40;
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/d08e05d54459fde8567801eb2ee165b0fb596bf3/app/src/main/java/helium314/keyboard/latin/RichInputConnection.java#NUM_CHARS_TO_GET_BEFORE_CURSOR
+    private static final int NUM_CHARS_TO_GET_BEFORE_CURSOR = BinaryDictionary.DICTIONARY_MAX_WORD_LENGTH;
+    private static final int NUM_CHARS_TO_GET_AFTER_CURSOR = BinaryDictionary.DICTIONARY_MAX_WORD_LENGTH;
     private static final int INVALID_CURSOR_POSITION = -1;
 
     /**
@@ -313,6 +316,47 @@ public final class RichInputConnection implements PrivateCommandPerformer {
 
     public void commitCodePoint(final int codePoint) {
         commitText(StringUtils.newSingleCodePointString(codePoint), 1);
+    }
+
+    /**
+     * Replaces text at the cursor, by first deleting the surrounding text containing textToReplace,
+     * and then calling commitText.
+     * If textToReplace is not found, text is committed without removing anything.
+     *
+     * @param textToReplace The text to be replaced
+     * @param textToCommit The text to commit. This may include styles.
+     * @param newCursorPosition The new cursor position around the text.
+     */
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/d08e05d54459fde8567801eb2ee165b0fb596bf3/app/src/main/java/helium314/keyboard/latin/RichInputConnection.java#replaceTextAtCursor
+    public void replaceTextAtCursor(String textToReplace, CharSequence textToCommit, int newCursorPosition) {
+        // Keyboard: the early returns commit textToCommit, as upstream's replaceTextAtCursor doc and SuggestedWordInfo#wordToReplace's doc say (upstream's body commits textToReplace)
+        if (mComposingText.toString().equals(textToReplace)) {
+            commitText(textToCommit, newCursorPosition);
+            return;
+        }
+        // find length to delete before / after cursor, at start assume cursor is after the word
+        int lengthBefore = textToReplace.length();
+        int lengthAfter = 0;
+        CharSequence before = getTextBeforeCursor(textToReplace.length(), 0);
+        if (!TextUtils.equals(before, textToReplace)) { // not actually after the word
+            CharSequence after = getTextAfterCursor(textToReplace.length(), 0);
+            if (before == null || after == null) {
+                commitText(textToCommit, newCursorPosition);
+                return;
+            }
+            String both = before.toString() + after;
+            int startIndex = both.indexOf(textToReplace);
+            if (startIndex == -1) {
+                commitText(textToCommit, newCursorPosition);
+                return;
+            }
+            lengthBefore = textToReplace.length() - startIndex;
+            lengthAfter = startIndex;
+        }
+        beginBatchEdit(); // batch to avoid getting unwanted selection updates
+        mIC.deleteSurroundingText(lengthBefore, lengthAfter);
+        commitText(textToCommit, newCursorPosition);
+        endBatchEdit();
     }
 
     /**
@@ -878,6 +922,31 @@ public final class RichInputConnection implements PrivateCommandPerformer {
             return null;
         }
         return StringUtilsKt.getTouchedWordRange(before, after, script, spacingAndPunctuations);
+    }
+
+    /**
+     * Returns the text surrounding the cursor, without the current selection (if any).
+     */
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/d08e05d54459fde8567801eb2ee165b0fb596bf3/app/src/main/java/helium314/keyboard/latin/RichInputConnection.java#getTextAtCursor
+    @Nullable public TextRange getTextAtCursor() {
+        mIC = mParent.getCurrentInputConnection();
+        if (!isConnected()) {
+            return null;
+        }
+        CharSequence before = getTextBeforeCursorAndDetectLaggyConnection(
+                OPERATION_GET_WORD_RANGE_AT_CURSOR,
+                SLOW_INPUT_CONNECTION_ON_PARTIAL_RELOAD_MS,
+                NUM_CHARS_TO_GET_BEFORE_CURSOR,
+                InputConnection.GET_TEXT_WITH_STYLES);
+        CharSequence after = getTextAfterCursorAndDetectLaggyConnection(
+                OPERATION_GET_WORD_RANGE_AT_CURSOR,
+                SLOW_INPUT_CONNECTION_ON_PARTIAL_RELOAD_MS,
+                NUM_CHARS_TO_GET_AFTER_CURSOR,
+                InputConnection.GET_TEXT_WITH_STYLES);
+        if (before == null || after == null) {
+            return null;
+        }
+        return TextRange.fromBeforeAndAfter(before, after);
     }
 
     public boolean isCursorTouchingWord(final SpacingAndPunctuations spacingAndPunctuations,

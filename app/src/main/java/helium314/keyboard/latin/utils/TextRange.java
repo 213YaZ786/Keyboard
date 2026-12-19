@@ -12,6 +12,8 @@ import android.text.style.SuggestionSpan;
 
 import androidx.annotation.NonNull;
 
+import helium314.keyboard.latin.common.WordBreakIterator;
+
 import java.util.Arrays;
 import java.util.Objects;
 
@@ -37,6 +39,25 @@ public final class TextRange {
 
     public int length() {
         return mWord.length();
+    }
+
+    /**
+     * The text around the cursor from before and after alone: the whole text counts as the word.
+     * https://raw.githubusercontent.com/HeliBorg/HeliBoard/d08e05d54459fde8567801eb2ee165b0fb596bf3/app/src/main/java/helium314/keyboard/latin/utils/TextAtCursor.kt#L16-L19
+     */
+    public static TextRange fromBeforeAndAfter(final CharSequence before, final CharSequence after) {
+        final CharSequence text = SpannableStringUtils.concatWithNonParagraphSuggestionSpansOnly(before, after);
+        return new TextRange(text, 0, text.length(), before.length(), false);
+    }
+
+    /**
+     * The word touching the cursor as the given iterator sees it.
+     * https://raw.githubusercontent.com/HeliBorg/HeliBoard/d08e05d54459fde8567801eb2ee165b0fb596bf3/app/src/main/java/helium314/keyboard/latin/utils/TextAtCursor.kt#L26-L30
+     */
+    public CharSequence getWordAtCursor(final WordBreakIterator iterator) {
+        iterator.setText(mTextAtCursor);
+        final kotlin.Pair<Integer, Integer> bounds = iterator.getTouchedWordBounds(mCursorIndex);
+        return mTextAtCursor.subSequence(bounds.getFirst(), bounds.getSecond());
     }
 
     /**

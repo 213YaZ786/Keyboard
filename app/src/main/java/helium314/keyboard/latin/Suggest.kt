@@ -7,6 +7,7 @@ package helium314.keyboard.latin
 
 import android.text.TextUtils
 import com.android.inputmethod.latin.utils.BinaryDictionaryUtils
+import helium314.keyboard.compat.CompatBreakIterator
 import helium314.keyboard.keyboard.Keyboard
 import helium314.keyboard.keyboard.internal.keyboard_parser.getEmojiDefaultVersion
 import helium314.keyboard.latin.SuggestedWords.SuggestedWordInfo
@@ -25,6 +26,7 @@ import helium314.keyboard.latin.utils.AutoCorrectionUtils
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.BackgroundGatheringCache
 import helium314.keyboard.latin.utils.SuggestionResults
+import helium314.keyboard.latin.utils.TextRange
 import helium314.keyboard.latin.utils.WordData
 import helium314.keyboard.latin.utils.useBackgroundGathering
 import java.util.Locale
@@ -57,20 +59,22 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         fun onGetSuggestedWords(suggestedWords: SuggestedWords?)
     }
 
-    fun getSuggestedWords(wordComposer: WordComposer, ngramContext: NgramContext, keyboard: Keyboard,
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/d08e05d54459fde8567801eb2ee165b0fb596bf3/app/src/main/java/helium314/keyboard/latin/suggestions/Suggest.kt#getSuggestedWords
+    fun getSuggestedWords(wordComposer: WordComposer, textAtCursor: TextRange?, ngramContext: NgramContext, keyboard: Keyboard,
                           settingsValuesForSuggestion: SettingsValuesForSuggestion, isCorrectionEnabled: Boolean,
                           inputStyle: Int, sequenceNumber: Int): SuggestedWords =
         if (wordComposer.isBatchMode) {
             getSuggestedWordsForBatchInput(wordComposer, ngramContext, keyboard, settingsValuesForSuggestion,
                 inputStyle, isCorrectionEnabled, sequenceNumber)
         } else {
-            getSuggestedWordsForNonBatchInput(wordComposer, ngramContext, keyboard, settingsValuesForSuggestion,
+            getSuggestedWordsForNonBatchInput(wordComposer, textAtCursor, ngramContext, keyboard, settingsValuesForSuggestion,
                 inputStyle, isCorrectionEnabled, sequenceNumber)
         }
 
     // Retrieves suggestions for non-batch input (typing, recorrection, predictions...)
     // and calls the callback function with the suggestions.
-    private fun getSuggestedWordsForNonBatchInput(wordComposer: WordComposer, ngramContext: NgramContext, keyboard: Keyboard,
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/3e91b4f1bf711a8bd3eb2d049c8b285fcc9cfa10/app/src/main/java/helium314/keyboard/latin/suggestions/Suggest.kt#getSuggestedWordsForNonBatchInput
+    private fun getSuggestedWordsForNonBatchInput(wordComposer: WordComposer, textAtCursor: TextRange?, ngramContext: NgramContext, keyboard: Keyboard,
                       settingsValuesForSuggestion: SettingsValuesForSuggestion, inputStyleIfNotPrediction: Int,
                       isCorrectionEnabled: Boolean, sequenceNumber: Int): SuggestedWords {
         val typedWordString = wordComposer.typedWord
@@ -82,6 +86,25 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         val trailingSingleQuotesCount = StringUtils.getTrailingSingleQuotesCount(typedWordString)
         val capsMode = getCapsModeForTyping(wordComposer, keyboard)
         val suggestionsContainer = ArrayList(suggestionResults)
+
+        // add suggestions for the "extended word" at cursor
+        // using a different iterator that also includes digits and maybe more
+        val extendedWord = textAtCursor?.getWordAtCursor(CompatBreakIterator.getWordInstance(keyboard.mId.locale))
+        if (extendedWord != null && typedWordString.isNotEmpty() && extendedWord.length > typedWordString.length) {
+            // ideally we'd extendComposed data for better suggestions, but that's for later (if ever)
+            val extendedWord = extendedWord.toString()
+            val altSuggestions = mDictionaryFacilitator.getSuggestionResults(ComposedData.createForWord(extendedWord), ngramContext, keyboard,
+                settingsValuesForSuggestion, SESSION_ID_TYPING, inputStyleIfNotPrediction)
+            val extendingPart = extendedWord.substring(0, extendedWord.length - typedWordString.length)
+            altSuggestions.forEach {
+                if (it.mWord.startsWith(extendingPart) || (it.kind == SuggestedWordInfo.KIND_SHORTCUT && it.mScore > 0)) {
+                    it.mWordToReplace = extendedWord
+                    suggestionsContainer.add(it)
+                }
+            }
+            suggestionsContainer.sortByDescending { it.mScore }
+        }
+
         capitalizeAndAddTrailingSingleQuotes(suggestionsContainer, capsMode, trailingSingleQuotesCount, mDictionaryFacilitator.mainLocale)
         val capitalizedTypedWord = capitalize(typedWordString, capsMode, mDictionaryFacilitator.mainLocale)
 

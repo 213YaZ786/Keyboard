@@ -15,6 +15,7 @@ import helium314.keyboard.ShadowInputMethodService.Companion.selectedText
 import helium314.keyboard.ShadowInputMethodService.Companion.selectionEnd
 import helium314.keyboard.ShadowInputMethodService.Companion.selectionStart
 import helium314.keyboard.ShadowLocaleManagerCompat
+import helium314.keyboard.compat.CompatBreakIterator
 import helium314.keyboard.event.Event
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.keyboard.MainKeyboardView
@@ -24,6 +25,8 @@ import helium314.keyboard.latin.SuggestedWords.SuggestedWordInfo
 import helium314.keyboard.latin.common.Constants
 import helium314.keyboard.latin.common.LocaleUtils.constructLocale
 import helium314.keyboard.latin.common.StringUtils
+import helium314.keyboard.latin.common.WordBreakIterator
+import helium314.keyboard.latin.utils.TextRange
 import helium314.keyboard.latin.inputlogic.InputLogic
 import helium314.keyboard.latin.inputlogic.SpaceState
 import helium314.keyboard.latin.settings.Settings
@@ -501,6 +504,61 @@ class InputLogicTest {
         chainInput("15:50-17")
         assertEquals("15:50-17", text)
         assertEquals("", composingText)
+    }
+
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/d08e05d54459fde8567801eb2ee165b0fb596bf3/app/src/main/java/helium314/keyboard/latin/RichInputConnection.java#replaceTextAtCursor
+    @Test fun `replaceTextAtCursor replaces the text before the cursor`() {
+        setText("x 1ab")
+        connection.finishComposingText() // the test editor does not shrink a composing span a deletion cuts
+        connection.replaceTextAtCursor("1ab", "1abc", 1)
+        assertEquals("x 1abc", text)
+        assertEquals(6, cursor)
+    }
+
+    @Test fun `replaceTextAtCursor replaces the whole text with the cursor inside`() {
+        setText("x 1ab")
+        setCursorPosition(4)
+        connection.finishComposingText()
+        assertEquals("x 1a", textBeforeCursor)
+        connection.replaceTextAtCursor("1ab", "1abc", 1)
+        assertEquals("x 1abc", text)
+        assertEquals(6, cursor)
+    }
+
+    @Test fun `replaceTextAtCursor commits normally when the text is not found`() {
+        setText("x 1ab")
+        connection.replaceTextAtCursor("zz", "zzz", 1)
+        assertEquals("x 1zzz", text) // textToCommit takes the composing span's place, nothing else is deleted
+    }
+
+    @Test fun `picking a suggestion with a word to replace replaces the whole extended word`() {
+        setText("x 1ab")
+        connection.finishComposingText()
+        val info = SuggestedWordInfo("1abc", "", 0, 0, null, 0, 0)
+        info.mWordToReplace = "1ab"
+        latinIME.pickSuggestionManually(info)
+        // the deletion goes straight to the editor, the connection's cache catches up with the editor's selection update
+        assertEquals("x 1abc", text)
+        assertEquals(6, cursor)
+    }
+
+    @Test fun `picking a suggestion with the cursor inside the extended word replaces the whole`() {
+        setText("x 1ab")
+        setCursorPosition(4)
+        connection.finishComposingText()
+        val info = SuggestedWordInfo("1abc", "", 0, 0, null, 0, 0)
+        info.mWordToReplace = "1ab"
+        latinIME.pickSuggestionManually(info)
+        assertEquals("x 1abc", text)
+        assertEquals(6, cursor)
+    }
+
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/d08e05d54459fde8567801eb2ee165b0fb596bf3/app/src/main/java/helium314/keyboard/latin/utils/TextAtCursor.kt#getWordAtCursor
+    @Test fun `ICU word iterator keeps the digit in the extended word`() {
+        val range = TextRange.fromBeforeAndAfter("x 1ab", "")
+        assertEquals("1ab", range.getWordAtCursor(CompatBreakIterator.getWordInstance(Locale.ENGLISH)).toString())
+        val sp = WordBreakIterator.getForSpacingAndPunctuations(settingsValues.mSpacingAndPunctuations)
+        assertEquals("ab", range.getWordAtCursor(sp).toString())
     }
 
     @Test fun `autospace after selecting a suggestion`() {

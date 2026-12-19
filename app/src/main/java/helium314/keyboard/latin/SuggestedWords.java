@@ -281,6 +281,14 @@ public class SuggestedWords {
         private String mDebugString = "";
         private Boolean mIsEmoji;
 
+        // https://raw.githubusercontent.com/HeliBorg/HeliBoard/d08e05d54459fde8567801eb2ee165b0fb596bf3/app/src/main/java/helium314/keyboard/latin/suggestions/SuggestedWordInfo.kt#wordToReplace
+        /**
+         * Word that should be replaced when this suggestion is selected.
+         * If the mWordToReplace is null or not found at the cursor, the mWord will be committed normally, i.e. replace the current composing span.
+         */
+        @Nullable
+        public String mWordToReplace = null;
+
         /**
          * Create a new suggested word info.
          * @param word The string to suggest.
