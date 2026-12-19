@@ -16,6 +16,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
@@ -126,6 +127,8 @@ class EmojiSearchActivity : ComponentActivity() {
     private var pressedKey: Key? = null
     private var imeVisible = false
     private var imeClosed = false
+    /** The line shown over the empty result page: no names for the language, or no emoji found; null when there are results. */
+    private var emojiHistoryEmptyMessage by mutableStateOf<Int?>(null)
 
     private val closer = Runnable {
         if (!imeVisible) {
@@ -184,7 +187,13 @@ class EmojiSearchActivity : ComponentActivity() {
                                 modifier = Modifier.fillMaxWidth().align(Alignment.CenterVertically))
                         }
                         key(emojiPageKeyboardView) {
-                            AndroidView({ emojiPageKeyboardView }, modifier = Modifier.wrapContentHeight().fillMaxWidth())
+                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                AndroidView({ emojiPageKeyboardView }, modifier = Modifier.wrapContentHeight().fillMaxWidth())
+                                emojiHistoryEmptyMessage?.let {
+                                    Text(text = stringResource(it), fontSize = 16.sp, fontFamily = fontFamily,
+                                        color = Color(colors.get(ColorType.EMOJI_KEY_TEXT)))
+                                }
+                            }
                         }
                         val focusRequester = remember { FocusRequester() }
                         var text by remember { mutableStateOf(TextFieldValue(searchText, selection = TextRange(searchText.length))) }
@@ -337,7 +346,12 @@ class EmojiSearchActivity : ComponentActivity() {
     private fun search(text: String) {
         initDictionaryFacilitator(this)
         if (dictionaryFacilitator == null) {
-            cancel()
+            // no emoji names for the language: the panel stays open and says so (as FlorisBoard's EmojiPaletteView
+            // shows emoji__history__empty_message when isEmojiHistoryEmpty)
+            // https://raw.githubusercontent.com/florisboard/florisboard/v0.5.2/app/src/main/kotlin/dev/patrickgold/florisboard/ime/media/emoji/EmojiPaletteView.kt
+            emojiHistoryEmptyMessage = R.string.emoji_search_no_names
+            firstSearchDone = true // so the panel still closes with the keyboard (onGloballyPositioned)
+            if (imeVisible && !imeOpened) imeOpened = true
             return
         }
 
@@ -366,6 +380,8 @@ class EmojiSearchActivity : ComponentActivity() {
             if (firstKey == null) firstKey = key
         }
         emojiPageKeyboardView.invalidate()
+        // a word that matches no emoji says so (isEmojiHistoryEmpty of FlorisBoard's EmojiPaletteView, here: the search found none)
+        emojiHistoryEmptyMessage = if (text.isNotBlank() && firstKey == null) R.string.emoji_search_no_hit else null
 
         searchText = text
         firstSearchDone = true

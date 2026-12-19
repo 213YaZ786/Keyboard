@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -37,6 +38,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.LocaleUtils.localizedDisplayName
+import helium314.keyboard.latin.ui.component.EmptyZone
 import helium314.keyboard.settings.DropDownField
 import helium314.keyboard.settings.SearchScreen
 import helium314.keyboard.settings.dialogs.ThreeButtonAlertDialog
@@ -60,6 +62,14 @@ fun PersonalDictionaryScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+        },
+        empty = {
+            // no word yet: the page's extended Add button is the one way to add a word, so no action here
+            EmptyZone(
+                title = stringResource(R.string.personal_dictionary_empty),
+                message = "",
+                modifier = Modifier.fillMaxSize()
+            )
         },
         filteredItems = { term ->
             // we could maybe to this using a query and getting items by position

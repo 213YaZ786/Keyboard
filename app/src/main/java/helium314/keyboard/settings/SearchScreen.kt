@@ -64,6 +64,7 @@ import helium314.keyboard.latin.ui.component.DropdownMenuItem
 import helium314.keyboard.latin.ui.component.GlassMenu
 import helium314.keyboard.latin.navigation.LocalReadableInset
 import helium314.keyboard.latin.navigation.ReadableScroll
+import helium314.keyboard.latin.ui.component.EmptyZone
 import helium314.keyboard.latin.ui.component.FloatingAction
 import helium314.keyboard.latin.ui.component.FloatingFrame
 import helium314.keyboard.latin.ui.component.FloatingPane
@@ -197,6 +198,7 @@ fun <T: Any?> SearchScreen(
     itemContent: @Composable (T) -> Unit,
     icon: @Composable (() -> Unit)? = null,
     menu: List<Pair<String, () -> Unit>>? = null,
+    empty: (@Composable () -> Unit)? = null,
     content: @Composable (ColumnScope.() -> Unit)? = null,
 ) {
     // searchText and showSearch should have the same remember or rememberSaveable
@@ -268,6 +270,14 @@ fun <T: Any?> SearchScreen(
                         }
                     } else {
                         val items = filteredItems(searchText.text)
+                        // nothing to list: the page's own empty state when nothing is typed, else "No results", centred
+                        // under the header (EmptyZone, Modules' kit)
+                        if (items.isEmpty()) {
+                            Box(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding() + 8.dp)) {
+                                if (searchText.text.isBlank() && empty != null) empty()
+                                else EmptyZone(title = stringResource(R.string.search_no_results), message = "", modifier = Modifier.fillMaxSize())
+                            }
+                        } else
                         // A long list stays lazy: its rows are zones side by side, the first and last rounded
                         // like the ends of one zone (segmented list, Material 3 Expressive).
                         LazyColumn(

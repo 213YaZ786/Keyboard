@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -23,6 +24,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
+import helium314.keyboard.latin.ui.component.EmptyZone
 import helium314.keyboard.latin.ui.component.GlassCheck
 import helium314.keyboard.latin.ui.component.QuietButton
 import androidx.compose.material3.DropdownMenu
@@ -168,7 +170,12 @@ fun ReviewScreen(
                 Text(stringResource(R.string.gesture_data_long_press_select_hint), Modifier.padding(horizontal = 12.dp))
             }
             val deleteJobs = remember { mutableMapOf<Long, Job>() }
-            LazyColumn(state = wordListState) {
+            // nothing gathered, or nothing under the filter: the page says so, centred (no Add: the data comes from typing)
+            if (gestureDataInfos.isEmpty()) EmptyZone(
+                title = stringResource(R.string.gesture_data_empty),
+                message = "",
+                modifier = Modifier.fillMaxSize()
+            ) else LazyColumn(state = wordListState) {
                 items(gestureDataInfos, { it.id }) { item ->
                     val dismissState = rememberSwipeToDismissBoxState()
                     // todo: how to prevent SwipeToDismissBox from taking the EndToStart gesture? because of this we can't swipe up nicely...

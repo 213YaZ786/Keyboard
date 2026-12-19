@@ -170,7 +170,8 @@ abstract class ScreenshotBase {
         compose.activity.setContent {
             Theme(dark = dark) {
                 key(picture) {
-                    Box(Modifier.fillMaxSize().glassGround(LocalGlass.current, MaterialTheme.colorScheme.background)) {
+                    // SettingsActivity's root, propagateMinConstraints included
+                    Box(Modifier.fillMaxSize().glassGround(LocalGlass.current, MaterialTheme.colorScheme.background), propagateMinConstraints = true) {
                         body()
                     }
                 }
@@ -184,6 +185,8 @@ abstract class ScreenshotBase {
         val prefs = compose.activity.prefs()
         prefs.edit(commit = true) {
             if (off) putString(Settings.PREF_THEME_STYLE, KeyboardTheme.STYLE_ROUNDED) else remove(Settings.PREF_THEME_STYLE)
+            // the switch's own path (AppearanceScreen): Glass off also turns Key borders on
+            if (off) putBoolean(Settings.PREF_THEME_KEY_BORDERS, true) else remove(Settings.PREF_THEME_KEY_BORDERS)
         }
     }
 

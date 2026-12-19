@@ -56,7 +56,8 @@ class KeyboardRecognizer(private val context: Context) {
         /** The level of the voice in dB, as MicButton.setVolumeLevel takes it. */
         fun level(rmsdB: Float) = Unit
         /** The dictation is over, the recognizer destroyed. */
-        fun stopped(why: Why)
+        /** [error] is the SpeechRecognizer error code, given with [Why.FAILED] (Kõnele's SpeechInputView.onError). */
+        fun stopped(why: Why, error: Int = 0)
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -155,7 +156,7 @@ class KeyboardRecognizer(private val context: Context) {
             error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED || error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> Why.UNAVAILABLE
             else -> Why.FAILED
         }
-        to?.stopped(why)
+        to?.stopped(why, error)
     }
 
     private fun first(bundle: Bundle?): String? =

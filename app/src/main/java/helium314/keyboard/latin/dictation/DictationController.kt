@@ -5,6 +5,7 @@ import android.Manifest
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.speech.SpeechRecognizer
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.LatinIME
@@ -101,13 +102,15 @@ class DictationController(private val ime: LatinIME) : KeyboardRecognizer.Listen
             // the strip is found in the input view as KeyboardSwitcher does (findViewById R.id.suggestion_strip_view)
             val strip = KeyboardSwitcher.getInstance().wrapperView?.rootView?.findViewById<SuggestionStripView>(R.id.suggestion_strip_view)
             val store = Recognizers.storeIntent(ime)
+            // no Store either: the mic key is hidden then (Recognizers.anyway), and the line's only button would do nothing
+            if (store == null) return
             // the message stays in the bar until a key, the close button, another field or Install (SuggestionStripView.showMessage);
             // Install ends it as the close button does (LatinIME.removeExternalSuggestions)
             if (strip != null) strip.showMessage(VoiceMissingView(ime) {
                 ime.removeExternalSuggestions()
-                store?.let { ime.startActivity(it) }
+                ime.startActivity(store)
             })
-            else store?.let { ime.startActivity(it) }
+            else ime.startActivity(store)
             return
         }
         triedOnDevice = voice == null
@@ -162,7 +165,7 @@ class DictationController(private val ime: LatinIME) : KeyboardRecognizer.Listen
         }
     }
 
-    override fun stopped(why: KeyboardRecognizer.Why) {
+    override fun stopped(why: KeyboardRecognizer.Why, error: Int) {
         accepting = false
         val wasListening = listening
         listening = false
@@ -171,6 +174,11 @@ class DictationController(private val ime: LatinIME) : KeyboardRecognizer.Listen
         when (why) {
             KeyboardRecognizer.Why.NO_MICROPHONE_RIGHT -> askForMicrophone()
             KeyboardRecognizer.Why.UNAVAILABLE -> fallBack()
+            KeyboardRecognizer.Why.FAILED -> {
+                // the cause goes to the bar as the missing-recognizer line does (SuggestionStripView.showMessage)
+                val strip = KeyboardSwitcher.getInstance().wrapperView?.rootView?.findViewById<SuggestionStripView>(R.id.suggestion_strip_view)
+                onError(error) { message -> strip?.showMessage(DictationErrorView(ime, message)) }
+            }
             else -> Unit
         }
     }
@@ -205,6 +213,27 @@ class DictationController(private val ime: LatinIME) : KeyboardRecognizer.Listen
     }
 
     companion object {
+        /**
+         * One short line per SpeechRecognizer error code, as Kõnele's SpeechInputView.onError switch gives it to
+         * setGuiInitState(R.string.errorImeResult...); any code it does not list reads as the client error.
+         * https://raw.githubusercontent.com/Kaljurand/K6nele/master/app/src/main/java/ee/ioc/phon/android/speak/view/SpeechInputView.java#onError
+         */
+        fun onError(errorCode: Int, setGuiInitState: (Int) -> Unit) {
+            when (errorCode) {
+                SpeechRecognizer.ERROR_AUDIO -> setGuiInitState(R.string.dictation_error_audio)
+                SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> setGuiInitState(R.string.dictation_error_busy)
+                SpeechRecognizer.ERROR_SERVER -> setGuiInitState(R.string.dictation_error_server)
+                SpeechRecognizer.ERROR_NETWORK -> setGuiInitState(R.string.dictation_error_network)
+                SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> setGuiInitState(R.string.dictation_error_network_timeout)
+                SpeechRecognizer.ERROR_CLIENT -> setGuiInitState(R.string.dictation_error_client)
+                SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> setGuiInitState(R.string.dictation_error_permissions)
+                SpeechRecognizer.ERROR_NO_MATCH -> setGuiInitState(R.string.dictation_error_no_match)
+                SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> setGuiInitState(R.string.dictation_error_speech_timeout)
+                SpeechRecognizer.ERROR_TOO_MANY_REQUESTS -> setGuiInitState(R.string.dictation_error_too_many)
+                else -> setGuiInitState(R.string.dictation_error_client)
+            }
+        }
+
         /** The keys that change nothing typed (shift, the layout switches) do not end a dictation. */
         fun endsDictation(keyCode: Int): Boolean = with(KeyCode) { !keyCode.isModifier() && keyCode != KeyCode.VOICE_INPUT }
     }

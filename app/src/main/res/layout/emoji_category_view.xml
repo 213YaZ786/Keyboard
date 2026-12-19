@@ -17,4 +17,14 @@
             android:layout_height="match_parent"
             app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
             android:orientation="vertical" />
+    <!-- Keyboard: shown only on an empty Recents page (EmojiPalettesView.PagerAdapter), centred -->
+    <TextView
+            android:id="@+id/emoji_history_empty_message"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:padding="16dp"
+            android:text="@string/emoji_recents_empty"
+            android:textSize="16sp"
+            android:visibility="gone" />
 </FrameLayout>

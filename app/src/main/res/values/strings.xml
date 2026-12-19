@@ -241,6 +241,24 @@
     <string name="dictation_stop">Stop dictation</string>
     <!-- Keyboard: the bar's line when the mic has no recognizer to listen with, and its button (opens Store) -->
     <string name="dictation_voice_install">Install Language</string>
+    <!-- Keyboard: empty states of lists and searches -->
+    <string name="search_no_results">No results</string>
+    <string name="personal_dictionary_empty">No words yet</string>
+    <string name="gesture_data_empty">No gesture data</string>
+    <string name="emoji_recents_empty">No recent emoji</string>
+    <string name="emoji_search_no_hit">No emoji</string>
+    <string name="emoji_search_no_names">No emoji names for this language</string>
+    <!-- Keyboard: the bar's line when a dictation fails, one per SpeechRecognizer error (Kõnele's SpeechInputView.onError) -->
+    <string name="dictation_error_audio">The microphone cannot be used</string>
+    <string name="dictation_error_busy">The recognizer is busy</string>
+    <string name="dictation_error_server">The recognizer failed</string>
+    <string name="dictation_error_network">No network</string>
+    <string name="dictation_error_network_timeout">The network is too slow</string>
+    <string name="dictation_error_too_many">Too many requests</string>
+    <string name="dictation_error_client">Dictation failed</string>
+    <string name="dictation_error_permissions">No right to the microphone</string>
+    <string name="dictation_error_no_match">Nothing understood</string>
+    <string name="dictation_error_speech_timeout">Nothing heard</string>
     <!-- Keyboard: the Network switch, the update mode and the dictionaries downloaded on a tap -->
     <string name="network_title">Network</string>
     <string name="update_mode_title">Updates</string>

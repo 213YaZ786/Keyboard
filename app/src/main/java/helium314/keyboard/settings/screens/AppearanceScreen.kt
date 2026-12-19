@@ -120,6 +120,9 @@ fun createAppearanceSettings(context: Context) = listOf(
         val value = prefs.getString(Settings.PREF_THEME_STYLE, Defaults.PREF_THEME_STYLE) == KeyboardTheme.STYLE_GLASS
         fun switched(newValue: Boolean) {
             prefs.edit { putString(Settings.PREF_THEME_STYLE, if (newValue) KeyboardTheme.STYLE_GLASS else KeyboardTheme.STYLE_ROUNDED) }
+            // Glass off: HeliBoard's own Key borders turned on, so Rounded draws each key filled
+            // https://github.com/HeliBorg/HeliBoard/blob/main/app/src/main/java/helium314/keyboard/settings/screens/AppearanceScreen.kt (Settings.PREF_THEME_KEY_BORDERS, its SwitchPreference)
+            if (!newValue) prefs.edit { putBoolean(Settings.PREF_THEME_KEY_BORDERS, true) }
             // Glass and Rounded are both not Holo: the style list's step for a style other than Holo.
             if (prefs.getString(Settings.PREF_THEME_COLORS, Defaults.PREF_THEME_COLORS) == KeyboardTheme.THEME_HOLO_WHITE)
                 prefs.edit { remove(Settings.PREF_THEME_COLORS) }

@@ -20,6 +20,7 @@ import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -132,11 +133,17 @@ public final class EmojiPalettesView extends LinearLayout
             holder.mCategoryId = getItemId(position);
             var recyclerView = getRecyclerView(holder.itemView);
             mViews.put(position, recyclerView);
-            recyclerView.setAdapter(new EmojiPalettesAdapter(
-                mEmojiCategory,
-                EmojiCategory.Category.getEntries().get((int) holder.mCategoryId),
-                EmojiPalettesView.this
-            ));
+            final var category = EmojiCategory.Category.getEntries().get((int) holder.mCategoryId);
+            recyclerView.setAdapter(new EmojiPalettesAdapter(mEmojiCategory, category, EmojiPalettesView.this));
+
+            // An empty Recents page says so, in the middle, as FlorisBoard's EmojiPaletteView shows
+            // emoji__history__empty_message when isEmojiHistoryEmpty (the key text colour of the page)
+            // https://raw.githubusercontent.com/florisboard/florisboard/v0.5.2/app/src/main/kotlin/dev/patrickgold/florisboard/ime/media/emoji/EmojiPaletteView.kt
+            final TextView emojiHistoryEmptyMessage = holder.itemView.findViewById(R.id.emoji_history_empty_message);
+            final boolean isEmojiHistoryEmpty = category == EmojiCategory.Category.RECENTS
+                    && getRecentsKeyboard().getSortedKeys().isEmpty();
+            emojiHistoryEmptyMessage.setTextColor(mColors.get(ColorType.KEY_TEXT));
+            emojiHistoryEmptyMessage.setVisibility(isEmojiHistoryEmpty ? View.VISIBLE : View.GONE);
 
             if (! mInitialized) {
                 recyclerView.scrollToPosition(mEmojiCategory.getCurrentCategoryPageId());

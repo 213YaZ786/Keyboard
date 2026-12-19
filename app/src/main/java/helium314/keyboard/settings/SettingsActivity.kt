@@ -101,7 +101,8 @@ open class SettingsActivity :ComponentActivity(), SharedPreferences.OnSharedPref
             Theme {
                 // Keyboard: the window paints the glass ground (wallpaper tones and halos), as Calculator's AppSurface
                 // (ui/theme/AppSurface.kt: Box with glassGround); the screens above it are transparent.
-                Box(Modifier.fillMaxSize().glassGround(LocalGlass.current, MaterialTheme.colorScheme.background)) {
+                // propagateMinConstraints as the root Surface's Box (androidx material3 Surface.kt#Surface)
+                Box(Modifier.fillMaxSize().glassGround(LocalGlass.current, MaterialTheme.colorScheme.background), propagateMinConstraints = true) {
                     val dictUri by dictUriFlow.collectAsState()
                     val crashReports by crashReportFiles.collectAsState()
                     val crashFilePicker = filePicker { saveCrashReports(it) }

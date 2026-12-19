@@ -77,6 +77,15 @@ class SettingsScreenshotTest : ScreenshotBase() {
         compose.onNode(hasSetTextAction()).performTextInput("key")
     }) { MainSettingsScreen({}, {}, {}, {}, {}) }
 
+    // The same search with a word that matches nothing: "No results" in the results area
+    // https://github.com/android/nowinandroid/blob/main/feature/foryou/impl/src/test/kotlin/com/google/samples/apps/nowinandroid/feature/foryou/impl/ForYouScreenScreenshotTests.kt#ForYouScreenScreenshotTests
+    @Test
+    fun searchEmpty() = captureMultiDevice("settings_search_empty", interact = {
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.label_search_key)).performClick()
+        compose.waitForIdle()
+        compose.onNode(hasSetTextAction()).performTextInput("zzqxj")
+    }) { MainSettingsScreen({}, {}, {}, {}, {}) }
+
     @Test
     fun advancedList() = captureMultiDevice("settings_advanced_list") {
         MoreSettingsScreen({}, {}, {}, {}, {}, {}, {}, {}, {}, {})
