@@ -1,0 +1,9 @@
+New
+- Keys learn where you tap: Tap zones, in Settings > Typing.
+- Forget tap zones, in Text correction, starts them over.
+- Sparkle: the ripple on a pressed key is now a setting, off by default.
+
+Fixes
+- New contacts, apps and personal words reach the suggestions at once.
+- Word lists added from a file load faster.
+- Debug settings export a dictionary to a file.
