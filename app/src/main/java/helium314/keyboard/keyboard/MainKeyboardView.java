@@ -160,6 +160,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         final float keyHysteresisDistanceForSlidingModifier = mainKeyboardViewAttr.getDimension(
                 R.styleable.MainKeyboardView_keyHysteresisDistanceForSlidingModifier, 0.0f);
         mKeyDetector = new KeyDetector(keyHysteresisDistance, keyHysteresisDistanceForSlidingModifier);
+        mKeyDetector.setUsesTouchModel(true); // only the main keyboard resolves through the touch model (point 35)
 
         PointerTracker.init(mainKeyboardViewAttr, mTimerHandler, this /* DrawingProxy */);
 

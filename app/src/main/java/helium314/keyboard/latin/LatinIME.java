@@ -38,6 +38,12 @@ import helium314.keyboard.accessibility.AccessibilityUtils;
 import helium314.keyboard.compat.ConfigurationCompatKt;
 import helium314.keyboard.compat.EditorInfoCompatUtils;
 import helium314.keyboard.compat.ImeCompat;
+import helium314.keyboard.compat.IsLockedCompatKt;
+import helium314.keyboard.keyboard.touch.OffsetModel;
+import helium314.keyboard.keyboard.touch.OffsetStore;
+import helium314.keyboard.keyboard.touch.TouchResolver;
+import helium314.keyboard.keyboard.touch.TypingPattern;
+import android.content.SharedPreferences;
 import helium314.keyboard.event.HapticEvent;
 import helium314.keyboard.keyboard.KeyboardActionListener;
 import helium314.keyboard.keyboard.KeyboardActionListenerImpl;
@@ -207,6 +213,46 @@ public class LatinIME extends InputMethodService implements
         }
     }
     final RestartAfterDeviceUnlockReceiver mRestartAfterDeviceUnlockReceiver = new RestartAfterDeviceUnlockReceiver();
+
+    // https://raw.githubusercontent.com/m-froehlich/adaptkey/main/app/src/main/kotlin/de/froehlichmedia/adaptkey/AdaptKeyService.kt#offsetModelPrefsListener
+    // D-239: a change made from outside (point 52's reset) is adopted at once; our own save needs no re-parse.
+    private boolean persistingOffsetModel = false;
+    private final SharedPreferences.OnSharedPreferenceChangeListener offsetModelPrefsListener =
+            (prefs, key) -> {
+                if (!persistingOffsetModel) {
+                    reloadOffsetModel();
+                }
+            };
+    private boolean offsetModelLoaded = false;
+    // D-74: the typing pattern the held model was loaded under, so a later save can detect a replaced model.
+    private TypingPattern offsetModelPattern = TypingPattern.UNKNOWN;
+
+    // https://raw.githubusercontent.com/m-froehlich/adaptkey/main/app/src/main/kotlin/de/froehlichmedia/adaptkey/AdaptKeyService.kt#reloadOffsetModel
+    private void reloadOffsetModel() {
+        final OffsetModel model = OffsetStore.INSTANCE.load(this);
+        offsetModelPattern = OffsetStore.INSTANCE.loadDetectedPattern(this);
+        // D-649: the pattern rides along so the resolver installs the fresh model's seed anchors.
+        TouchResolver.setTypingPattern(offsetModelPattern);
+        TouchResolver.setModel(model);
+    }
+
+    // https://raw.githubusercontent.com/m-froehlich/adaptkey/main/app/src/main/kotlin/de/froehlichmedia/adaptkey/AdaptKeyService.kt#persistOffsetModel
+    // D-74: persists what the model learned, but only when it is still current.
+    private void persistOffsetModel() {
+        final OffsetModel model = TouchResolver.getModel();
+        if (model == null || !offsetModelLoaded) return;
+        if (OffsetStore.INSTANCE.loadDetectedPattern(this) != offsetModelPattern) {
+            reloadOffsetModel();
+            return;
+        }
+        // apply() notifies listeners synchronously on the main thread, so the flag covers our own write.
+        persistingOffsetModel = true;
+        try {
+            OffsetStore.INSTANCE.save(this, model);
+        } finally {
+            persistingOffsetModel = false;
+        }
+    }
 
     private AlertDialog mOptionsDialog;
 
@@ -577,6 +623,14 @@ public class LatinIME extends InputMethodService implements
         super.onCreate();
 
         loadSettings();
+        // https://raw.githubusercontent.com/m-froehlich/adaptkey/main/app/src/main/kotlin/de/froehlichmedia/adaptkey/AdaptKeyService.kt#onCreate
+        // OffsetStore.load and loadDetectedPattern, the prefs listener; nothing before the first unlock (the
+        // process is killed when the user unlocks, so the model loads then).
+        if (!IsLockedCompatKt.isUserLocked(this)) {
+            reloadOffsetModel();
+            offsetModelLoaded = true;
+            OffsetStore.INSTANCE.prefs(this).registerOnSharedPreferenceChangeListener(offsetModelPrefsListener);
+        }
         mClipboardHistoryManager.onCreate();
         mHandler.onCreate();
         if (FoldableUtils.INSTANCE.isFoldable())
@@ -727,6 +781,12 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onDestroy() {
+        // https://raw.githubusercontent.com/m-froehlich/adaptkey/main/app/src/main/kotlin/de/froehlichmedia/adaptkey/AdaptKeyService.kt#onDestroy
+        if (offsetModelLoaded) {
+            OffsetStore.INSTANCE.prefs(this).unregisterOnSharedPreferenceChangeListener(offsetModelPrefsListener);
+            persistOffsetModel();
+            offsetModelLoaded = false;
+        }
         if (mDictation != null) mDictation.destroy(); // Keyboard: no microphone, recognizer or model left
         mClipboardHistoryManager.onDestroy();
         mDictionaryFacilitator.closeDictionaries();
@@ -1089,6 +1149,8 @@ public class LatinIME extends InputMethodService implements
     void onFinishInputInternal() {
         super.onFinishInput();
         Log.i(TAG, "onFinishInput");
+        // https://raw.githubusercontent.com/m-froehlich/adaptkey/main/app/src/main/kotlin/de/froehlichmedia/adaptkey/AdaptKeyService.kt#onFinishInput
+        persistOffsetModel();
         stopDictation(); // Keyboard
 
         mDictionaryFacilitator.onFinishInput();

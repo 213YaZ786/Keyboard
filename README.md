@@ -33,6 +33,8 @@ our Language app's translation and our Store's door, signed by us.
   clipboard layout, a clip's menu and the glide typing classifier.
 - [GrapheneOS's keyboard](https://github.com/GrapheneOS/platform_packages_inputmethods_LatinIME)
   (Apache-2.0): each new copy offered in the bar for two minutes.
+- [AdaptKey](https://github.com/m-froehlich/adaptkey) (GPL-3.0-or-later): each
+  key learning where its user taps.
 - [ZXing](https://github.com/zxing/zxing) 3.5.4 (Apache-2.0): a clip shown as a
   QR code.
 - [Material Symbols](https://github.com/google/material-design-icons)

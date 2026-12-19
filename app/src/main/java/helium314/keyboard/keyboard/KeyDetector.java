@@ -6,6 +6,8 @@
 
 package helium314.keyboard.keyboard;
 
+import helium314.keyboard.keyboard.touch.TouchResolver;
+
 /**
  * This class handles key detection.
  */
@@ -16,6 +18,7 @@ public class KeyDetector {
     private Keyboard mKeyboard;
     private int mCorrectionX;
     private int mCorrectionY;
+    private boolean mUsesTouchModel = false;
 
     public KeyDetector() {
         this(0.0f /* keyHysteresisDistance */, 0.0f /* keyHysteresisDistanceForSlidingModifier */);
@@ -44,6 +47,20 @@ public class KeyDetector {
         mCorrectionX = (int)correctionX;
         mCorrectionY = (int)correctionY;
         mKeyboard = keyboard;
+        if (mUsesTouchModel) {
+            TouchResolver.attach(keyboard);
+        }
+    }
+
+    // https://raw.githubusercontent.com/m-froehlich/adaptkey/main/app/src/main/kotlin/de/froehlichmedia/adaptkey/keyboard/AdaptKeyboardView.kt#resolveKey
+    // Only the main keyboard's detector resolves through the personal touch model (point 35).
+    public void setUsesTouchModel(final boolean usesTouchModel) {
+        mUsesTouchModel = usesTouchModel;
+    }
+
+    // https://raw.githubusercontent.com/m-froehlich/adaptkey/main/app/src/main/kotlin/de/froehlichmedia/adaptkey/keyboard/AdaptKeyboardView.kt#resolveKey
+    public boolean usesTouchModel() {
+        return mUsesTouchModel;
     }
 
     public int getKeyHysteresisDistanceSquared(final boolean isSlidingFromModifier) {
@@ -100,6 +117,9 @@ public class KeyDetector {
                 minDistance = distance;
                 primaryKey = key;
             }
+        }
+        if (mUsesTouchModel) {
+            return TouchResolver.resolveKey(mKeyboard, touchX, touchY, primaryKey);
         }
         return primaryKey;
     }

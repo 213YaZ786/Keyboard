@@ -29,6 +29,8 @@ import helium314.keyboard.keyboard.internal.PointerTrackerQueue;
 import helium314.keyboard.keyboard.internal.TimerProxy;
 import helium314.keyboard.keyboard.internal.TypingTimeRecorder;
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
+import helium314.keyboard.keyboard.touch.OffsetModel;
+import helium314.keyboard.keyboard.touch.TouchResolver;
 import helium314.keyboard.latin.R;
 import helium314.keyboard.latin.common.Constants;
 import helium314.keyboard.latin.common.CoordinateUtils;
@@ -130,6 +132,16 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     @NonNull
     private final int[] mDownCoordinates = CoordinateUtils.newInstance();
     private long mUpTime;
+
+    // https://raw.githubusercontent.com/m-froehlich/adaptkey/main/app/src/main/kotlin/de/froehlichmedia/adaptkey/keyboard/AdaptKeyboardView.kt#beginPress
+    // D-159: the weight OffsetModel.record() applied for this tap at ACTION_DOWN (NOT_RECORDED_WEIGHT when nothing
+    // was recorded), with the key, the touch point and the contact size it was recorded with, so a glide can unrecord it.
+    private double pendingRecordWeight = OffsetModel.NOT_RECORDED_WEIGHT;
+    private float pendingRecordSize = 0f;
+    private Key pressedKey = null;
+    private int downX;
+    private int downY;
+    private float contactSize = 0f;
 
     // The current key where this pointer is.
     private Key mCurrentKey = null;
@@ -638,6 +650,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         final int index = me.getActionIndex();
         final int x = (int)me.getX(index);
         final int y = (int)me.getY(index);
+        contactSize = me.getSize(index); // the contact area, as AdaptKey reads event.size
         switch (action) {
             case MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> onDownEvent(x, y, eventTime, keyDetector);
             case MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> onUpEvent(x, y, eventTime);
@@ -705,8 +718,36 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         }
     }
 
+    // https://raw.githubusercontent.com/m-froehlich/adaptkey/main/app/src/main/kotlin/de/froehlichmedia/adaptkey/keyboard/AdaptKeyboardView.kt#beginPress
+    // The ambiguity classify and the record at ACTION_DOWN, in the keyboard's touch coordinates; the tracker keeps
+    // pendingRecordWeight and pendingRecordSize. Public for the typing tests.
+    public void beginPress(@Nullable final Key key, final int x, final int y, final float contactSize,
+            final boolean touchLearningEnabled) {
+        pendingRecordWeight = OffsetModel.NOT_RECORDED_WEIGHT;
+        pressedKey = null;
+        if (key == null || mKeyboard == null || !mKeyDetector.usesTouchModel()) {
+            return;
+        }
+        downX = mKeyDetector.getTouchX(x);
+        downY = mKeyDetector.getTouchY(y);
+        pendingRecordSize = contactSize;
+        pressedKey = key;
+        pendingRecordWeight = TouchResolver.record(mKeyboard, key, downX, downY, contactSize, touchLearningEnabled);
+    }
+
+    // https://raw.githubusercontent.com/m-froehlich/adaptkey/main/app/src/main/kotlin/de/froehlichmedia/adaptkey/keyboard/AdaptKeyboardView.kt#beginPress
+    // The glide claim's unrecord (ACTION_MOVE, "claimed:"): the exact inverse of this tracker's record; no-op on the
+    // NOT_RECORDED sentinel. revertCommit does not unrecord (point 35).
+    public void unrecord() {
+        if (pressedKey != null && pendingRecordWeight != OffsetModel.NOT_RECORDED_WEIGHT) {
+            TouchResolver.unrecord(pressedKey, downX, downY, pendingRecordWeight, pendingRecordSize);
+        }
+        pendingRecordWeight = OffsetModel.NOT_RECORDED_WEIGHT;
+    }
+
     private void onDownEventInternal(final int x, final int y, final long eventTime) {
         Key key = onDownKey(x, y, eventTime);
+        beginPress(key, x, y, contactSize, TouchResolver.learningAllowed(Settings.getValues()));
         // Key selection by dragging finger is allowed when 1) key selection by dragging finger is
         // enabled by configuration, 2) this pointer starts dragging from modifier key, or 3) this
         // pointer's KeyDetector always allows key selection by dragging finger, such as
@@ -796,6 +837,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                 && mBatchInputArbiter.mayStartBatchInput(this)) {
             sListener.resetMetaState(); // avoid metaState getting stuck, doesn't work with gesture typing anyway
             sInGesture = true;
+            unrecord(); // a glide is never tap training data
         }
         if (sInGesture) {
             if (key != null) {
