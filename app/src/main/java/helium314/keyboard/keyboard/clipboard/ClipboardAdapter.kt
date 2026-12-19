@@ -284,7 +284,7 @@ class ClipboardAdapter(
         }
 
         override fun onLongClick(view: View): Boolean {
-            clipboardHistoryManager?.toggleClipPinned(view.tag as Long)
+            keyEventListener.onLongPress(view.tag as Long) // Keyboard: the clip's menu (point 32), pin and unpin are its first row
             return true
         }
     }

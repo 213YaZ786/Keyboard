@@ -5,7 +5,13 @@ import android.text.InputType
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.view.allViews
+import androidx.core.view.children
 import android.widget.TextView
+import helium314.keyboard.keyboard.clipboard.ClipPopup
+import helium314.keyboard.keyboard.clipboard.ClipboardAdapter
+import helium314.keyboard.keyboard.clipboard.ClipboardHistoryRecyclerView
+import helium314.keyboard.keyboard.clipboard.ClipboardHistoryView
 import helium314.keyboard.latin.settings.createPrefKeyForBooleanSettings
 import helium314.keyboard.latin.settings.findIndexOfDefaultSetting
 import android.view.inputmethod.EditorInfo
@@ -87,10 +93,23 @@ class KeyboardScreenshotTest : ScreenshotBase() {
     // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/test/java/helium314/keyboard/InputTest.kt#InputTest
     @After
     fun plainField() {
+        leaveClipboardPage()
         latinIME.prefs().edit(commit = true) { written.forEach { remove(it) } }
         written.clear()
         Settings.getInstance().loadSettings(latinIME)
         startField(InputType.TYPE_CLASS_TEXT)
+    }
+
+    // A clip's menu left open keeps the list's blur (View.setRenderEffect) on views the sandbox keeps, and every later picture's
+    // configuration change draws it again (SettingsScreenshotTest hung for an hour): the menus closed, the blur off and the
+    // clipboard page left, as the switcher leaves it for the letters (KeyboardSwitcher's stopClipboardHistory calls)
+    // https://raw.githubusercontent.com/LineageOS/android_frameworks_base/lineage-23.0/core/java/android/view/View.java#setRenderEffect
+    private fun leaveClipboardPage() {
+        val root = inputView as? ViewGroup ?: return
+        root.allViews.filterIsInstance<ClipPopup>().toList().forEach { it.close() }
+        root.allViews.filterIsInstance<ClipboardHistoryRecyclerView>().forEach { it.setRenderEffect(null) }
+        root.allViews.filterIsInstance<ClipboardHistoryView>().toList().forEach { it.stopClipboardHistory(); it.visibility = View.GONE }
+        inputView = null
     }
 
     // The switches a test turned on, put back after it, the settings read again so the view made next sees them; the
@@ -223,6 +242,63 @@ class KeyboardScreenshotTest : ScreenshotBase() {
             startField(InputType.TYPE_CLASS_TEXT)
             keyboardSwitcher.setClipboardKeyboard()
         }) { Keyboard() }
+    }
+
+    // Point 32: a long press on a clip opens its menu (the pinned clip), a click on "Show as QR code" its code (the long
+    // text); both by the real path, the card's performLongClick then the row's performClick
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/test/java/helium314/keyboard/InputTest.kt#InputTest
+    @Test
+    fun clipMenu() = withClipboardHistory {
+        captureMultiDevice("keyboard_clip_menu", window = true, interact = { longPressClip("See you at 8") }) { Keyboard() }
+    }
+
+    @Test
+    fun clipQr() = withClipboardHistory {
+        captureMultiDevice("keyboard_clip_qr", window = true, interact = {
+            longPressClip("The meeting is moved")
+            clickView(latinIME.getString(R.string.clip_popup_qr))
+        }) { Keyboard() }
+    }
+
+    // A long press opens the menu and pins nothing: the clip's pin is what it was (before point 32 it toggled the pin)
+    @Test
+    fun longPressDoesNotPin() = withClipboardHistory {
+        draw(plain = false, dark = false, held = false) { Keyboard() }
+        longPressClip("The meeting is moved")
+        val manager = (inputView!!.findViewById<ClipboardHistoryRecyclerView>(R.id.clipboard_list).adapter as ClipboardAdapter).clipboardHistoryManager!!
+        val entries = (0 until manager.getHistorySize()).map { manager.getHistoryEntry(it)!! }
+        assertEquals(false, entries.first { it.text?.startsWith("The meeting") == true }.isPinned)
+        assertEquals(true, entries.first { it.text == "See you at 8" }.isPinned)
+        assertEquals(1, allViews().count { it is ClipPopup })
+    }
+
+    private fun allViews() = (inputView as ViewGroup).allViews
+
+    // the view of the tree that reads [label] to TalkBack, clicked
+    private fun clickView(label: String) {
+        allViews().first { it.contentDescription == label }.performClick()
+        compose.waitForIdle()
+    }
+
+    private fun longPressClip(startsWith: String) {
+        val dao = ClipboardDao.getInstance(latinIME)!!
+        dao.clear()
+        val now = System.currentTimeMillis()
+        dao.addClip(now - 3, true, "See you at 8")
+        dao.addClip(now - 2, false, "The meeting is moved to Thursday afternoon, in the large room on the second floor, " +
+            "with the whole team and the people from the other office.")
+        dao.addClip(now - 1, false, "4417 1234 5678 9113", sensitive = true)
+        startField(InputType.TYPE_CLASS_TEXT)
+        keyboardSwitcher.setClipboardKeyboard()
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+        compose.waitForIdle() // the clipboard page laid out first: the overlay covers the panel as it shows
+        val list = inputView!!.findViewById<ClipboardHistoryRecyclerView>(R.id.clipboard_list)
+        val adapter = list.adapter as ClipboardAdapter
+        val manager = adapter.clipboardHistoryManager!!
+        val entry = (0 until manager.getHistorySize()).map { manager.getHistoryEntry(it)!! }.first { it.text?.startsWith(startsWith) == true }
+        entry.timeStamp = 1_766_131_200_000L // a fixed time: the menu shows it, and the picture must not move with the clock
+        list.children.first { it.tag == entry.id }.performLongClick()
+        compose.waitForIdle()
     }
 
     // The toolbar expanded, as the bar's expand key sets it (SuggestionStripView.setToolbarVisibility)

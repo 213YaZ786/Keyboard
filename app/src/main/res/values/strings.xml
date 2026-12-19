@@ -217,6 +217,13 @@
     <!-- Keyboard: the clipboard sections and the empty clipboard of the Glass style -->
     <string name="clipboard_group_pinned">Pinned</string>
     <string name="clipboard_group_recent">Recent</string>
+    <!-- Keyboard: a clip's long press menu and its QR code -->
+    <string name="clip_popup_pin">Pin</string>
+    <string name="clip_popup_unpin">Unpin</string>
+    <string name="clip_popup_qr">Show as QR code</string>
+    <string name="clip_popup_delete">Delete</string>
+    <string name="clip_popup_close">Close</string>
+    <string name="clip_popup_qr_description">QR code of the clip</string>
     <string name="clipboard_empty_title">Your clipboard is empty</string>
     <string name="clipboard_empty_message">Once you copy text clips or images they will show up here.</string>
     <!-- Preferences item for extending the clipboard history to files (images or others) -->

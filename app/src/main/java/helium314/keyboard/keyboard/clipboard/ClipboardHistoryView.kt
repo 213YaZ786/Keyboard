@@ -26,6 +26,7 @@ import helium314.keyboard.keyboard.internal.GlassKeyDrawable
 import helium314.keyboard.keyboard.internal.KeyDrawParams
 import helium314.keyboard.keyboard.internal.KeyVisualAttributes
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
+import helium314.keyboard.latin.ClipboardHistoryEntry
 import helium314.keyboard.latin.ClipboardHistoryManager
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.ColorType
@@ -58,6 +59,14 @@ class ClipboardHistoryView @JvmOverloads constructor(
     private lateinit var placeholderView: TextView
     private val toolbarKeys = mutableListOf<ImageButton>()
     private lateinit var clipboardAdapter: ClipboardAdapter
+
+    // FlorisBoard's popupItem: the clip whose menu is open, null when none; setting it closes the one before
+    // https://raw.githubusercontent.com/florisboard/florisboard/d92cf48825ef2d751c751b7f1838af9f87603ffb/app/src/main/kotlin/dev/patrickgold/florisboard/ime/clipboard/ClipboardInputLayout.kt#ClipboardInputLayout
+    private var popupItem: ClipPopup? = null
+        set(value) {
+            field?.close()
+            field = value
+        }
 
     lateinit var keyboardActionListener: KeyboardActionListener
     private lateinit var clipboardHistoryManager: ClipboardHistoryManager
@@ -240,6 +249,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
 
     fun stopClipboardHistory() {
         if (!this::clipboardAdapter.isInitialized) return
+        popupItem = null
         clipboardRecyclerView.adapter = null
         clipboardHistoryManager.setHistoryChangeListener(null)
         clipboardAdapter.clipboardHistoryManager = null
@@ -276,6 +286,30 @@ class ClipboardHistoryView @JvmOverloads constructor(
             keyboardActionListener.onCodeInput(KeyCode.ALPHA, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
     }
 
+    // A long press on a clip sets popupItem, its menu over the list (point 32), taking the clip as onKeyUp takes it
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/main/java/helium314/keyboard/keyboard/clipboard/ClipboardHistoryView.kt#onKeyUp
+    // not ported: onKeyUp (in ClipboardHistoryView.kt#onKeyUp)
+    override fun onLongPress(clipId: Long) {
+        val clipContent = clipboardHistoryManager.getHistoryEntryContent(clipId) ?: return
+        popupItem = ClipPopup(context, clipboardRecyclerView, clipboardAdapter, clipContent,
+            { clipboardHistoryManager.toggleClipPinned(clipId) }, { deleteClip(clipContent, false) })
+    }
+
+    // The menu's Delete is the left swipe's removal (the manager's removeEntry, which only takes an unpinned clip), a pinned
+    // clip being unpinned first as FlorisBoard's deleteClip(item, onlyIfUnpinned = false) takes it whatever its pin
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/main/java/helium314/keyboard/keyboard/clipboard/ClipboardHistoryRecyclerView.kt#onSwiped
+    // https://raw.githubusercontent.com/florisboard/florisboard/d92cf48825ef2d751c751b7f1838af9f87603ffb/app/src/main/kotlin/dev/patrickgold/florisboard/ime/clipboard/ClipboardManager.kt#deleteClip
+    // not ported: onSwiped (in ClipboardHistoryRecyclerView.kt#onSwiped)
+    private fun deleteClip(clipContent: ClipboardHistoryEntry, onlyIfUnpinned: Boolean) {
+        if (clipContent.isPinned) {
+            if (onlyIfUnpinned) return
+            clipboardHistoryManager.toggleClipPinned(clipContent.id)
+        }
+        val position = (0 until clipboardHistoryManager.getHistorySize()).firstOrNull { clipboardHistoryManager.getHistoryEntry(it)?.id == clipContent.id } ?: return
+        clipboardHistoryManager.removeEntry(position)
+        clipboardAdapter.notifyDataSetChanged() // the headers change too
+    }
+
     override fun onClipInserted(position: Int) {
         if (clipboardAdapter.ownLayout) { // Keyboard: the headers move the positions, the whole list is set again
             clipboardAdapter.notifyDataSetChanged()
@@ -287,6 +321,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
     }
 
     override fun onClipsRemoved(position: Int, count: Int) {
+        popupItem = null // the eraser or the clock took a clip: the menu may hold it
         if (clipboardAdapter.ownLayout) { clipboardAdapter.notifyDataSetChanged(); return } // Keyboard: as above
         clipboardAdapter.notifyItemRangeRemoved(position, count)
     }

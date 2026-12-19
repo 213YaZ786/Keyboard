@@ -33,6 +33,9 @@ class ClipboardAdapterTest {
         val adapter = ClipboardAdapter(ClipboardLayoutParams(latinIME), object : OnKeyEventListener {
             override fun onKeyDown(clipId: Long) {}
             override fun onKeyUp(clipId: Long) {}
+            // an empty listener, as the two above (OnKeyEventListener.onLongPress, FlorisBoard's popupItem set by the item's long press)
+            // https://raw.githubusercontent.com/florisboard/florisboard/d92cf48825ef2d751c751b7f1838af9f87603ffb/app/src/main/kotlin/dev/patrickgold/florisboard/ime/clipboard/ClipboardInputLayout.kt#ClipItemView
+            override fun onLongPress(clipId: Long) {}
         })
         adapter.clipboardHistoryManager = latinIME.clipboardHistoryManager
         assertTrue(adapter.hasStableIds())
