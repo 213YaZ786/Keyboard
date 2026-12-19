@@ -190,6 +190,7 @@ object Defaults {
     const val PREF_SELECTED_SUBTYPE = ""
     const val PREF_URL_DETECTION = false
     const val PREF_NETWORK = true // Keyboard: on by default
+    const val PREF_LEFT_HANDED = false // Keyboard: right hand
     const val PREF_UPDATE_MODE = "INSTALL" // Keyboard: Calculator's default, installed when the user leaves the settings
     const val PREF_DONT_SHOW_MISSING_DICTIONARY_DIALOG = false
     const val PREF_TOOLBAR_MODE = "EXPANDABLE"

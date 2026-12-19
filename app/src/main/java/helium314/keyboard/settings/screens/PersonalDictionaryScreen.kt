@@ -64,6 +64,9 @@ fun PersonalDictionaryScreen(
                 )
             }
         },
+        // the extended button's height (56 dp) and Material's FabSpacing (16 dp) on each side of it, so the last rows clear it
+        // https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Scaffold.kt#FabSpacing
+        bottomInset = 56.dp + PageGutter * 2,
         empty = {
             // no word yet: the page's extended Add button is the one way to add a word, so no action here
             EmptyZone(

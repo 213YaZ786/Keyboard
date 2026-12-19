@@ -34,7 +34,9 @@ import helium314.keyboard.latin.InputAttributes
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.FileUtils
 import helium314.keyboard.latin.define.DebugFlags
+import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.ui.component.LocalLeftHanded
 import helium314.keyboard.latin.ui.glass.LocalGlass
 import helium314.keyboard.latin.ui.glass.glassGround
 import helium314.keyboard.latin.utils.DeviceProtectedUtils
@@ -98,7 +100,11 @@ open class SettingsActivity :ComponentActivity(), SharedPreferences.OnSharedPref
         val cv = ComposeView(context = this)
         setContentView(cv)
         cv.setContent {
-            Theme {
+            // Left-handed (the kit's LocalLeftHanded) at the root, read again when a pref changes
+            val prefChange by prefChanged.collectAsState()
+            Theme { CompositionLocalProvider(
+                LocalLeftHanded provides (prefChange >= 0 && prefs.getBoolean(Settings.PREF_LEFT_HANDED, Defaults.PREF_LEFT_HANDED))
+            ) {
                 // Keyboard: the window paints the glass ground (wallpaper tones and halos), as Calculator's AppSurface
                 // (ui/theme/AppSurface.kt: Box with glassGround); the screens above it are transparent.
                 // propagateMinConstraints as the root Surface's Box (androidx material3 Surface.kt#Surface)
@@ -152,7 +158,7 @@ open class SettingsActivity :ComponentActivity(), SharedPreferences.OnSharedPref
                         )
                     }
                 }
-            }
+            } }
         }
 
         if (intent?.action == Intent.ACTION_VIEW) {

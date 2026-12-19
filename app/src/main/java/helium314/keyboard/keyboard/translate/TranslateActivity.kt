@@ -83,7 +83,11 @@ import helium314.keyboard.latin.R
 import helium314.keyboard.latin.RichInputMethodManager
 import helium314.keyboard.latin.core.translate.TranslationResult
 import helium314.keyboard.latin.core.translate.Translator
+import androidx.compose.runtime.CompositionLocalProvider
+import helium314.keyboard.latin.settings.Defaults
+import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.ui.component.BoldButton
+import helium314.keyboard.latin.ui.component.LocalLeftHanded
 import helium314.keyboard.latin.ui.component.LoadingMark
 import helium314.keyboard.latin.ui.component.ZoneSurface
 import helium314.keyboard.latin.ui.component.rememberHaptics
@@ -154,7 +158,9 @@ class TranslateActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         KeyboardSwitcher.getInstance().resetKeyboardStateToAlphabet()
         enableEdgeToEdge()
-        setContent { Theme { Panel() } }
+        // Left-handed (the kit's LocalLeftHanded) at the root, as the settings' root
+        val leftHanded = prefs().getBoolean(Settings.PREF_LEFT_HANDED, Defaults.PREF_LEFT_HANDED)
+        setContent { CompositionLocalProvider(LocalLeftHanded provides leftHanded) { Theme { Panel() } } }
     }
 
     /**

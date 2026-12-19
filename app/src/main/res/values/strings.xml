@@ -1406,5 +1406,47 @@ New dictionary:
      string will probably be removed once data gathering is finished (end of 2026 latest) -->
     <string name="gesture_data_swipe_o_scope">Tool for visualizing gesture data: &lt;a href=%s&gt;Swipe-O-Scope&lt;/a&gt;</string>
 
+    <!-- Keyboard: the main settings as tiles (point 26): a section's title, a tile's short name and its one line -->
+    <string name="section_keyboard">Keyboard</string>
+    <string name="section_typing">Typing</string>
+    <string name="section_voice">Voice and feel</string>
+    <string name="section_more">More</string>
+    <string name="tile_languages">Languages</string>
+    <string name="tile_languages_summary">The languages you type in</string>
+    <string name="tile_replacement">Replacement</string>
+    <string name="tile_replacement_summary">A short word that becomes a phrase</string>
+    <string name="tile_appearance">Appearance</string>
+    <string name="tile_appearance_summary">Colours, keys and style</string>
+    <string name="tile_left_handed">Left-handed</string>
+    <string name="tile_left_handed_summary">Buttons on the left</string>
+    <string name="tile_capitals">Capitals</string>
+    <string name="tile_capitals_summary">A capital at the start of a sentence</string>
+    <string name="tile_autocorrect">Autocorrect</string>
+    <string name="tile_autocorrect_summary">Fixes a word as you type</string>
+    <string name="tile_spell_check">Spell check</string>
+    <string name="tile_spell_check_summary">Suggestions from the spell checker</string>
+    <string name="tile_next_word">Next word</string>
+    <string name="tile_next_word_summary">Suggests the next word</string>
+    <string name="tile_punctuation">Punctuation</string>
+    <string name="tile_punctuation_summary">A space after a mark</string>
+    <string name="tile_double_space">Double space</string>
+    <string name="tile_double_space_summary">Two spaces make a period</string>
+    <string name="tile_glide">Glide</string>
+    <string name="tile_glide_summary">Type by sliding over the letters</string>
+    <string name="tile_key_preview">Key preview</string>
+    <string name="tile_key_preview_summary">The letter over the finger</string>
+    <string name="tile_dictation">Dictation</string>
+    <string name="tile_dictation_summary">Speak instead of typing</string>
+    <string name="tile_vibration">Vibration</string>
+    <string name="tile_vibration_summary">A tap on each key</string>
+    <string name="tile_sound">Sound</string>
+    <string name="tile_sound_summary">A click on each key</string>
+    <string name="tile_network">Network</string>
+    <string name="tile_network_summary">Dictionaries and updates</string>
+    <string name="tile_more_settings">More settings</string>
+    <string name="tile_more_settings_summary">Every other setting</string>
+    <string name="tile_value_on">On</string>
+    <string name="tile_value_off">Off</string>
+
     <!-- new strings should go above the section for gesture data gathering -->
 </resources>

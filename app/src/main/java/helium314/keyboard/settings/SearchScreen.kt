@@ -56,7 +56,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.ui.component.DropdownMenuGroup
@@ -112,7 +114,7 @@ fun SearchSettingsScreen(
 ) {
     SearchScreen(
         onClickBack = onClickBack,
-        title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        title = { Text(title, textAlign = TextAlign.Center) },
         content = {
             if (content != null) content()
             else {
@@ -199,6 +201,7 @@ fun <T: Any?> SearchScreen(
     icon: @Composable (() -> Unit)? = null,
     menu: List<Pair<String, () -> Unit>>? = null,
     empty: (@Composable () -> Unit)? = null,
+    bottomInset: Dp = 0.dp, // room under the list for a button floating over it
     content: @Composable (ColumnScope.() -> Unit)? = null,
 ) {
     // searchText and showSearch should have the same remember or rememberSaveable
@@ -287,7 +290,7 @@ fun <T: Any?> SearchScreen(
                                 start = 16.dp + LocalReadableInset.current,
                                 end = 16.dp + LocalReadableInset.current,
                                 top = padding.calculateTopPadding() + 8.dp,
-                                bottom = 24.dp + WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
+                                bottom = 24.dp + bottomInset + WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
                             ),
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {

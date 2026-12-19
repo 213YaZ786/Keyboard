@@ -107,7 +107,9 @@ import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.latin.common.splitOnWhitespace
 import helium314.keyboard.latin.dictionary.Dictionary
 import helium314.keyboard.latin.dictionary.DictionaryFactory
+import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.ui.component.LocalLeftHanded
 import helium314.keyboard.latin.utils.CloseIcon
 import helium314.keyboard.latin.utils.DictionaryInfoUtils
 import helium314.keyboard.latin.utils.Log
@@ -153,6 +155,8 @@ class EmojiSearchActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             LocalContext.current.setTheme(KeyboardTheme.getKeyboardTheme(this).mStyleId)
+            // Left-handed (the kit's LocalLeftHanded) at the root, as the settings' root
+            CompositionLocalProvider(LocalLeftHanded provides prefs().getBoolean(Settings.PREF_LEFT_HANDED, Defaults.PREF_LEFT_HANDED)) {
             Surface(modifier = Modifier.fillMaxSize(), color = Color(0x80000000)) {
                 var heightDp by remember { mutableStateOf(0.dp) }
                 Column(modifier = Modifier.fillMaxSize().clickable(onClick = { cancel() })
@@ -268,6 +272,7 @@ class EmojiSearchActivity : ComponentActivity() {
                         LaunchedEffect(Unit) { focusRequester.requestFocus() }
                     }
                 }
+            }
             }
         }
     }

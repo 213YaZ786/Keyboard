@@ -45,7 +45,7 @@ fun DictationPreference(name: String) {
     }
 }
 
-private fun setVoiceKey(prefs: SharedPreferences, pref: String, default: String, enabled: Boolean) {
+internal fun setVoiceKey(prefs: SharedPreferences, pref: String, default: String, enabled: Boolean) {
     val voice = ToolbarKey.VOICE.name + Separators.KV
     val entries = prefs.getString(pref, default)!!.split(Separators.ENTRY).toMutableList()
     val index = entries.indexOfFirst { it.startsWith(voice) }

@@ -1,7 +1,38 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.screenshot
 
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import helium314.keyboard.latin.settings.Defaults
+import helium314.keyboard.latin.ui.component.FloatingFrame
+import helium314.keyboard.latin.ui.component.FloatingTop
+import helium314.keyboard.latin.ui.component.SettingsActionTile
+import helium314.keyboard.latin.ui.component.SettingsFoldedSections
+import helium314.keyboard.latin.ui.component.SettingsHeaderSpacer
+import helium314.keyboard.latin.ui.component.SettingsListDetail
+import helium314.keyboard.latin.ui.component.SettingsSection
+import helium314.keyboard.latin.ui.component.SettingsSwitchTile
+import helium314.keyboard.latin.ui.component.SettingsTile
+import helium314.keyboard.latin.ui.component.SettingsTileGrid
 import helium314.keyboard.settings.dialogs.ThreeButtonAlertDialog
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -13,6 +44,9 @@ import helium314.keyboard.latin.R
 import helium314.keyboard.latin.settings.SettingsSubtype
 import helium314.keyboard.latin.ui.component.SetupTile
 import helium314.keyboard.latin.ui.icon.AppIcons
+import helium314.keyboard.settings.LocalFloatingPadding
+import helium314.keyboard.settings.LocalPageScroll
+import helium314.keyboard.settings.SearchSettingsScreen
 import helium314.keyboard.settings.SpellCheckerSettingsScreen
 import helium314.keyboard.settings.WelcomeContent
 import helium314.keyboard.settings.WelcomeFrame
@@ -67,6 +101,12 @@ class SettingsScreenshotTest : ScreenshotBase() {
 
     @Test
     fun main() = captureMultiDevice("settings") { MainSettingsScreen({}, {}, {}, {}, {}) }
+
+    // Point 26, step 1: the main settings as tiles, a draft drawn through the kit's pieces only, the tile of Android's
+    // Quick Settings (AOSP SystemUI QSTileViewImpl):
+    // https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/packages/SystemUI/src/com/android/systemui/qs/tileimpl/QSTileViewImpl.kt
+    @Test
+    fun draftSettingsTiles() = captureMultiDevice("settings_tiles_draft") { DraftSettingsTiles() }
 
     // The search field opened from the top's round button (its label in the picture's language), a word typed: the
     // matching settings as one list.
@@ -197,6 +237,101 @@ class SettingsScreenshotTest : ScreenshotBase() {
                 reopened = true,
                 onStart = {}
             )
+        }
+    }
+}
+
+// The draft of point 26: each setting a tile, an icon, a short label and under it its state (QSTileViewImpl's label and
+// secondaryLabel, https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/packages/SystemUI/src/com/android/systemui/qs/tileimpl/QSTileViewImpl.kt),
+// the sections of the kit's SettingsTiles.kt in FloatingFrame as Dialer's Settings lays them out: folded on a phone, list
+// and detail from 600 dp (Material's medium width class). The states are the app's defaults (Defaults.kt).
+// Taken from QSTileViewImpl (a tile's label and secondaryLabel):
+// https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/packages/SystemUI/src/com/android/systemui/qs/tileimpl/QSTileViewImpl.kt
+@Composable
+private fun DraftSettingsTiles() {
+    val sections = listOf(
+        SettingsSection("keyboard", stringResource(R.string.section_keyboard), AppIcons.Keyboard),
+        SettingsSection("typing", stringResource(R.string.section_typing), AppIcons.Spellcheck),
+        SettingsSection("voice", stringResource(R.string.section_voice), AppIcons.Mic),
+        SettingsSection("more", stringResource(R.string.section_more), AppIcons.Tune)
+    )
+    val tiles = mapOf(
+        "keyboard" to listOf<SettingsTile>(
+            SettingsActionTile("languages", stringResource(R.string.tile_languages), stringResource(R.string.language_and_layouts_title), AppIcons.Language,
+                value = "English", summary = stringResource(R.string.tile_languages_summary), onClick = {}),
+            SettingsActionTile("replacement", stringResource(R.string.tile_replacement), stringResource(R.string.main_text_replacement), AppIcons.FindReplace,
+                value = "", summary = stringResource(R.string.tile_replacement_summary), onClick = {}),
+            SettingsActionTile("appearance", stringResource(R.string.tile_appearance), stringResource(R.string.settings_screen_appearance), AppIcons.Palette,
+                value = stringResource(R.string.style_name_Glass), summary = stringResource(R.string.tile_appearance_summary), onClick = {}),
+            SettingsSwitchTile("left_handed", stringResource(R.string.tile_left_handed), stringResource(R.string.tile_left_handed), AppIcons.FrontHand,
+                summary = stringResource(R.string.tile_left_handed_summary), checked = false, onChange = {})
+        ),
+        "typing" to listOf<SettingsTile>(
+            SettingsSwitchTile("auto_cap", stringResource(R.string.tile_capitals), stringResource(R.string.auto_cap), AppIcons.MatchCase,
+                summary = stringResource(R.string.tile_capitals_summary), checked = Defaults.PREF_AUTO_CAP, onChange = {}),
+            SettingsSwitchTile("autocorrect", stringResource(R.string.tile_autocorrect), stringResource(R.string.autocorrect), AppIcons.Spellcheck,
+                summary = stringResource(R.string.tile_autocorrect_summary), checked = Defaults.PREF_AUTO_CORRECTION, onChange = {}),
+            SettingsSwitchTile("spell_check", stringResource(R.string.tile_spell_check), stringResource(R.string.main_spell_check), AppIcons.FactCheck,
+                summary = stringResource(R.string.tile_spell_check_summary), checked = Defaults.PREF_SPELLCHECK_SUGGEST, onChange = {}),
+            SettingsSwitchTile("predictions", stringResource(R.string.tile_next_word), stringResource(R.string.main_predictions), AppIcons.Lightbulb,
+                summary = stringResource(R.string.tile_next_word_summary), checked = Defaults.PREF_BIGRAM_PREDICTIONS, onChange = {}),
+            SettingsSwitchTile("smart_punctuation", stringResource(R.string.tile_punctuation), stringResource(R.string.main_smart_punctuation), AppIcons.SpaceBar,
+                summary = stringResource(R.string.tile_punctuation_summary), checked = Defaults.PREF_AUTOSPACE_AFTER_PUNCTUATION, onChange = {}),
+            SettingsSwitchTile("period_shortcut", stringResource(R.string.tile_double_space), stringResource(R.string.main_period_shortcut), AppIcons.KeyboardDoubleArrowRight,
+                summary = stringResource(R.string.tile_double_space_summary), checked = Defaults.PREF_KEY_USE_DOUBLE_SPACE_PERIOD, onChange = {}),
+            SettingsSwitchTile("glide", stringResource(R.string.tile_glide), stringResource(R.string.main_glide_typing), AppIcons.Gesture,
+                summary = stringResource(R.string.tile_glide_summary), checked = Defaults.PREF_GESTURE_INPUT, onChange = {}),
+            SettingsSwitchTile("key_preview", stringResource(R.string.tile_key_preview), stringResource(R.string.main_key_preview), AppIcons.Visibility,
+                summary = stringResource(R.string.tile_key_preview_summary), checked = Defaults.PREF_POPUP_ON, onChange = {})
+        ),
+        "voice" to listOf<SettingsTile>(
+            SettingsActionTile("dictation", stringResource(R.string.tile_dictation), stringResource(R.string.main_dictation), AppIcons.Mic,
+                value = stringResource(R.string.tile_value_on), summary = stringResource(R.string.tile_dictation_summary), onClick = {}),
+            SettingsSwitchTile("vibration", stringResource(R.string.tile_vibration), stringResource(R.string.main_vibration), AppIcons.Vibration,
+                summary = stringResource(R.string.tile_vibration_summary), checked = Defaults.PREF_VIBRATE_ON, onChange = {}),
+            SettingsSwitchTile("sound", stringResource(R.string.tile_sound), stringResource(R.string.main_sound), AppIcons.VolumeUp,
+                summary = stringResource(R.string.tile_sound_summary), checked = Defaults.PREF_SOUND_ON, onChange = {})
+        ),
+        "more" to listOf<SettingsTile>(
+            SettingsSwitchTile("network", stringResource(R.string.tile_network), stringResource(R.string.network_title), AppIcons.Public,
+                summary = stringResource(R.string.tile_network_summary), checked = Defaults.PREF_NETWORK, onChange = {}),
+            SettingsActionTile("more_settings", stringResource(R.string.tile_more_settings), stringResource(R.string.settings_screen_more), AppIcons.Tune,
+                value = "", summary = stringResource(R.string.tile_more_settings_summary), onClick = {})
+        )
+    )
+    var openId by remember { mutableStateOf<String?>("keyboard") }
+    var sectionId by remember { mutableStateOf("keyboard") }
+    // The page's own search shell (back, title, search over every setting) around the tiles
+    SearchSettingsScreen(onClickBack = {}, title = stringResource(R.string.ime_settings), settings = emptyList()) {
+        val padding = LocalFloatingPadding.current
+        val compactScroll = LocalPageScroll.current ?: rememberScrollState()
+        val detailScroll = remember(sectionId) { ScrollState(0) }
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val wide = maxWidth >= 600.dp
+            if (wide) {
+                val section = sections.first { it.id == sectionId }
+                SettingsListDetail(
+                    padding = PaddingValues(top = (padding.calculateTopPadding() - 8.dp).coerceAtLeast(0.dp)),
+                    sections = sections,
+                    section = section,
+                    onSection = { sectionId = it.id },
+                    detailScroll = detailScroll,
+                    detail = { SettingsTileGrid(tiles.getValue(section.id)) }
+                )
+            } else {
+                Column(Modifier.fillMaxSize().verticalScroll(compactScroll)) {
+                    SettingsHeaderSpacer(padding)
+                    Spacer(Modifier.height(16.dp))
+                    SettingsFoldedSections(
+                        sections,
+                        open = sections.firstOrNull { it.id == openId },
+                        onOpen = { openId = it?.id },
+                        padding = padding
+                    ) { which -> SettingsTileGrid(tiles.getValue(which.id)) }
+                    Spacer(Modifier.height(24.dp))
+                    Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+                }
+            }
         }
     }
 }
