@@ -178,6 +178,8 @@ class StringUtilsTest {
         assert(isEmoji("🖐️"))
         assert(isEmoji("🖐🏾"))
         assert(!isEmoji("🖐🏾🏼"))
+        // https://raw.githubusercontent.com/HeliBorg/HeliBoard/ebaaddea41cfa164225c1aee9c7fbff8ad3ec4e0/app/src/test/java/helium314/keyboard/latin/StringUtilsTest.kt#isEmojiDetectsSingleEmojis
+        assert(isEmoji("🇦🇧")) // needs special treatment because 🇦🇧 is not an emoji according to the regex (it's not valid, but it's displayed)
     }
 
     @Test fun moveStepsToCharCount() {

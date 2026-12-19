@@ -29,6 +29,18 @@ object DictionaryFactory {
         return DictionaryCollection(Dictionary.TYPE_MAIN, locale, dicts, FloatArray(dicts.size) { 1f })
     }
 
+    // Keyboard: the bundled emoji_xx.dict files are read through DictionaryInfoUtils, as before
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/b6b62e834a61de8d77934b8cfe21d0a09840b9c5/app/src/main/java/helium314/keyboard/latin/dictionary/DictionaryFactory.kt#createEmojiDictionaryCollection
+    fun createEmojiDictionaryCollection(context: Context, locale: Locale, otherLocales: Collection<Locale>): DictionaryCollection? {
+        val locales = listOf(locale) + otherLocales
+        val dicts = locales.mapNotNull { locale ->
+            DictionaryInfoUtils.getCachedDictForLocaleAndType(locale, Dictionary.TYPE_EMOJI, context)
+                ?.let { getDictionary(it, locale) }
+        }
+        return if (dicts.isEmpty()) null
+        else DictionaryCollection(Dictionary.TYPE_EMOJI, locale, dicts, FloatArray(dicts.size) { 1f })
+    }
+
     fun getMainDictsForLocale(context: Context, locale: Locale, useEmojiDict: Boolean): List<Dictionary> {
         val dictList = LinkedList<Dictionary>()
         val (extracted, nonExtracted) = getAvailableDictsForLocale(locale, context, useEmojiDict)

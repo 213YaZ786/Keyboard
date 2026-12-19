@@ -253,11 +253,21 @@ fun mightBeEmoji(text: CharSequence): Boolean {
 fun isEmoji(c: Int): Boolean = mightBeEmoji(c) && isEmoji(newSingleCodePointString(c))
 
 /** returns whether the text is a single emoji or a single regional indicator */
-fun isEmoji(text: CharSequence): Boolean = text.isSingleRegionalIndicator // not recognized by singleEmojiRegex
+// Keyboard: two regional indicators count as one emoji, they are displayed as one even when the pair is invalid
+// https://raw.githubusercontent.com/HeliBorg/HeliBoard/ebaaddea41cfa164225c1aee9c7fbff8ad3ec4e0/app/src/main/java/helium314/keyboard/latin/common/StringUtils.kt#isSingleOrDoubleRegionalIndicator
+fun isEmoji(text: CharSequence): Boolean = text.isSingleOrDoubleRegionalIndicator // not recognized by singleEmojiRegex
         || (text.toString().isSingleGrapheme && mightBeEmoji(text) && text.matches(singleEmojiRegex))
 
 private val CharSequence.isSingleRegionalIndicator: Boolean
-    get() = length == 2 && Character.codePointAt(this, 0) in 0x1F1E6..0x1F1FF
+    get() = length == 2 && Character.codePointAt(this, 0).isRegionalIndicator
+
+private inline val CharSequence.isSingleOrDoubleRegionalIndicator get() =
+    (length == 2 && Character.codePointAt(this, 0).isRegionalIndicator)
+        || (length == 4 && Character.codePointAt(this, 0).isRegionalIndicator
+                && Character.codePointAt(this, 2).isRegionalIndicator
+           )
+
+inline val Int.isRegionalIndicator get() = this in 0x1F1E6..0x1F1FF
 
 // from https://github.com/chattymin/Pebble/blob/main/pebble/src/main/java/com/chattymin/pebble/LocalBreakIterator.kt, Apache-2.0 license
 // there is more potentially useful code like String.graphemeLength (should be graphemeCount though)
