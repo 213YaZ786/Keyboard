@@ -104,6 +104,43 @@ class ClipboardPrivacyTest {
         assertEquals(copied, ClipboardPrivacy.textForPaste(copied, false))
     }
 
+    // https://raw.githubusercontent.com/GrapheneOS/platform_packages_inputmethods_LatinIME/5774c5f470f0cbc9b00c751a75e61a35541857de/java/src/com/android/inputmethod/latin/suggestions/ClipboardAvailabilityMonitor.java#shouldOfferAutomatically
+    @Test
+    fun `a new clip is offered`() {
+        val now = 10_000_000L
+        assertTrue(ClipboardPrivacy.offersAutomatically(now - 5_000, 1L, now))
+        assertTrue(ClipboardPrivacy.offersAutomatically(now, 1L, now))
+    }
+
+    @Test
+    fun `the clip already pasted or closed is not offered again`() {
+        val now = 10_000_000L
+        val clip = now - 5_000
+        assertFalse(ClipboardPrivacy.offersAutomatically(clip, clip, now))
+        assertTrue(ClipboardPrivacy.offersAutomatically(clip + 1_000, clip, now))
+    }
+
+    @Test
+    fun `a clip of 2 minutes or more is not offered`() {
+        val now = 10_000_000L
+        assertTrue(ClipboardPrivacy.offersAutomatically(now - 119_999, 1L, now))
+        assertFalse(ClipboardPrivacy.offersAutomatically(now - 120_000, 1L, now))
+        assertFalse(ClipboardPrivacy.offersAutomatically(now - 3_600_000, 1L, now))
+    }
+
+    @Test
+    fun `a clip dated in the future is not offered`() {
+        val now = 10_000_000L
+        assertFalse(ClipboardPrivacy.offersAutomatically(now + 1, 1L, now))
+    }
+
+    @Test
+    fun `with no clip dispatched yet the stored default offers a recent clip`() {
+        val now = 10_000_000L
+        assertTrue(ClipboardPrivacy.offersAutomatically(now - 1_000, ClipboardPrivacy.NO_CLIP_TIMESTAMP, now))
+        assertFalse(ClipboardPrivacy.offersAutomatically(ClipboardPrivacy.NO_CLIP_TIMESTAMP, ClipboardPrivacy.NO_CLIP_TIMESTAMP, now))
+    }
+
     @Test
     fun `a very long text without spaces is handled`() {
         val long = "https://example.org/" + "a".repeat(200_000) + "?fbclid=1"

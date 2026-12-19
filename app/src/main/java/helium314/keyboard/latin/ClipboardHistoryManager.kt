@@ -97,8 +97,20 @@ class ClipboardHistoryManager(
         // Make sure we read clipboard content only if history settings is set
         if (latinIME.mSettings.current.mClipboardHistoryEnabled) {
             fetchPrimaryClip()
-            dontShowCurrentSuggestion = false
         }
+        // not re-armed here: a new clip has a new timestamp, as FlorisBoard's onPrimaryClipChanged only stores the new clip
+        // (https://raw.githubusercontent.com/florisboard/florisboard/d92cf48825ef2d751c751b7f1838af9f87603ffb/app/src/main/kotlin/dev/patrickgold/florisboard/ime/clipboard/ClipboardManager.kt#onPrimaryClipChanged)
+    }
+
+    // the timestamp of the clip the chip shows, stored by markCurrentClipDispatched
+    private var shownClipTimestamp = ClipboardPrivacy.NO_CLIP_TIMESTAMP
+
+    // Stores the shown clip's timestamp (metadata, not content) so it is not offered again, as GrapheneOS's markCurrentClipDispatched
+    // (https://raw.githubusercontent.com/GrapheneOS/platform_packages_inputmethods_LatinIME/5774c5f470f0cbc9b00c751a75e61a35541857de/java/src/com/android/inputmethod/latin/suggestions/ClipboardAvailabilityMonitor.java#markCurrentClipDispatched)
+    // not ported: ClipboardAvailabilityMonitor#onPrimaryClipChanged (in ClipboardHistoryManager.kt#getClipboardSuggestionView)
+    private fun markCurrentClipDispatched() {
+        if (shownClipTimestamp == ClipboardPrivacy.NO_CLIP_TIMESTAMP) return
+        latinIME.prefs().edit().putLong(PREF_LAST_DISPATCHED_CLIP_TIMESTAMP, shownClipTimestamp).apply()
     }
 
     // todo for later
@@ -224,7 +236,6 @@ class ClipboardHistoryManager(
 
         // get the content, or return null
         if (!latinIME.mSettings.current.mSuggestClipboardContent) return null
-        if (dontShowCurrentSuggestion) return null
         // Keyboard: no clip offered while the phone is locked (its tap pastes outside the gate of CLIPBOARD_PASTE)
         if (!ClipboardPrivacy.mayOffer(latinIME.mSettings.current.mIsLocked)) return null
         if (parent == null) return null
@@ -235,7 +246,10 @@ class ClipboardHistoryManager(
         val hasImage = clipData.description?.hasMimeType("image/*") == true && clipItem.uri != null
         if (!hasText && !hasImage) return null
         val timeStamp = ClipboardManagerCompat.getClipTimestamp(clipData)
-        if (System.currentTimeMillis() - timeStamp > RECENT_TIME_MILLIS) return null
+        // GrapheneOS's shouldOfferAutomatically (ClipboardPrivacy.offersAutomatically): under 2 minutes, not negative, not the clip last pasted or closed
+        val lastDispatched = latinIME.prefs().getLong(PREF_LAST_DISPATCHED_CLIP_TIMESTAMP, ClipboardPrivacy.NO_CLIP_TIMESTAMP)
+        if (!ClipboardPrivacy.offersAutomatically(timeStamp, lastDispatched, System.currentTimeMillis())) return null
+        shownClipTimestamp = timeStamp
         // Keyboard: a sensitive clip is offered only for its 20 s, as it stays in the history
         if (latinIME.mSettings.current.mClipboardSensitiveExpiry
             && ClipboardPrivacy.isExpired(ClipboardManagerCompat.getClipSensitivity(clipData.description) == true, timeStamp, System.currentTimeMillis())) return null
@@ -260,7 +274,7 @@ class ClipboardHistoryManager(
                 latinIME.getString(R.string.clipboard_sensitive_content))
         }
         val onClickListener = View.OnClickListener {
-            dontShowCurrentSuggestion = true
+            markCurrentClipDispatched()
             if (hasText) latinIME.onTextInput(textForPaste(content.toString())) // Keyboard: links cleaned
             else latinIME.onEvent(Event.createSoftwareKeypressEvent(KeyCode.CLIPBOARD_PASTE, 0,
                 Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false))
@@ -324,7 +338,7 @@ class ClipboardHistoryManager(
     }
 
     private fun removeClipboardSuggestion() {
-        dontShowCurrentSuggestion = true
+        markCurrentClipDispatched()
         val csv = clipboardSuggestionView ?: return
         if (csv.parent != null && !csv.isGone) {
             // clipboard view is shown ->
@@ -337,10 +351,8 @@ class ClipboardHistoryManager(
     companion object {
         private val TAG = "ClipboardHistoryManager"
 
-        // avoid showing the current suggestion because it has been dismissed or pasted
-        private var dontShowCurrentSuggestion: Boolean = false
-
-        const val RECENT_TIME_MILLIS = 3 * 60 * 1000L // 3 minutes (for clipboard suggestions)
+        // the preference holding the timestamp of the clip last pasted or closed, GrapheneOS's PREF_LAST_DISPATCHED_CLIP_TIMESTAMP
+        private const val PREF_LAST_DISPATCHED_CLIP_TIMESTAMP = "last_dispatched_clip_timestamp"
 
         private fun maySaveFromUri(uri: Uri?, context: Context): Boolean {
             val maxSize = context.prefs().getInt(Settings.PREF_CLIPBOARD_FILES_SIZE_LIMIT, Defaults.PREF_CLIPBOARD_FILES_SIZE_LIMIT)

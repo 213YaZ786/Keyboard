@@ -44,6 +44,28 @@ object ClipboardPrivacy {
      */
     fun mayOffer(locked: Boolean): Boolean = !(locked && KeyCode.isIsBlockedWhenLocked(KeyCode.CLIPBOARD_PASTE))
 
+    /** The stored value when no clip was pasted or closed yet, GrapheneOS's NO_CLIP_TIMESTAMP. */
+    const val NO_CLIP_TIMESTAMP = 0L
+
+    /** How old a clip may be to be offered by itself: GrapheneOS's AUTOMATIC_OFFER_MAX_AGE_MILLIS, 2 minutes. */
+    const val AUTOMATIC_OFFER_MAX_AGE_MILLIS = 2 * 60 * 1000L
+
+    /**
+     * Whether the chip offers the clip copied at [clipTimestamp]: GrapheneOS's ClipboardAvailabilityMonitor.shouldOfferAutomatically
+     * (https://raw.githubusercontent.com/GrapheneOS/platform_packages_inputmethods_LatinIME/5774c5f470f0cbc9b00c751a75e61a35541857de/java/src/com/android/inputmethod/latin/suggestions/ClipboardAvailabilityMonitor.java#shouldOfferAutomatically):
+     * a clip exists, its age is not negative, under 2 minutes, and it is not the one last pasted or closed ([lastDispatched]).
+     */
+    // not ported: ClipboardAvailabilityMonitor#setActive (platform: CONTROL_KEYGUARD is a system signature permission; the lock is checked when the chip is built, in ClipboardPrivacy.kt#mayOffer)
+    // not ported: the coalescing of rapid changes (in ClipboardHistoryManager.kt#getClipboardSuggestionView)
+    // not ported: onPrimaryClipChanged's postDelayed (in ClipboardHistoryManager.kt#getClipboardSuggestionView)
+    fun offersAutomatically(clipTimestamp: Long, lastDispatched: Long, now: Long): Boolean {
+        val clipAgeMillis = now - clipTimestamp
+        return clipTimestamp != NO_CLIP_TIMESTAMP
+            && clipAgeMillis >= 0
+            && clipAgeMillis < AUTOMATIC_OFFER_MAX_AGE_MILLIS
+            && clipTimestamp != lastDispatched
+    }
+
     // Every address of the text, as Modules' links kit PastedText.URL (core/link/PastedText.kt)
     private val URL = Regex("""https?://\S+""", RegexOption.IGNORE_CASE)
 
