@@ -26,6 +26,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import helium314.keyboard.latin.ui.component.EmptyZone
 import helium314.keyboard.latin.ui.component.GlassCheck
+import helium314.keyboard.latin.ui.component.PageGutter
 import helium314.keyboard.latin.ui.component.QuietButton
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -167,7 +168,7 @@ fun ReviewScreen(
             CompositionLocalProvider(
                 LocalTextStyle provides MaterialTheme.typography.bodySmall
             ) {
-                Text(stringResource(R.string.gesture_data_long_press_select_hint), Modifier.padding(horizontal = 12.dp))
+                Text(stringResource(R.string.gesture_data_long_press_select_hint), Modifier.padding(horizontal = PageGutter))
             }
             val deleteJobs = remember { mutableMapOf<Long, Job>() }
             // nothing gathered, or nothing under the filter: the page says so, centred (no Add: the data comes from typing)
@@ -226,7 +227,7 @@ fun ReviewScreen(
             }
         }
         @Composable fun controlColumn() {
-            Column(Modifier.padding(horizontal = 12.dp)) {
+            Column(Modifier.padding(horizontal = PageGutter)) {
                 LaunchedEffect(filter, startDate, endDate, includeExported, reverseSort, includeActive, includeBackground) {
                     reloadGestureDataInfos()
                 }
@@ -300,7 +301,7 @@ private fun GestureDataEntry(
     Column(modifier
         .fillMaxWidth()
         .background(MaterialTheme.colorScheme.background)
-        .padding(vertical = 6.dp, horizontal = 12.dp)
+        .padding(vertical = 6.dp, horizontal = PageGutter)
     ) {
         Text(
             text = gestureDataInfo.targetWord,

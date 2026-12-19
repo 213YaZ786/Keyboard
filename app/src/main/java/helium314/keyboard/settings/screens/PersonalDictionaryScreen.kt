@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.LocaleUtils.localizedDisplayName
 import helium314.keyboard.latin.ui.component.EmptyZone
+import helium314.keyboard.latin.ui.component.PageGutter
 import helium314.keyboard.settings.DropDownField
 import helium314.keyboard.settings.SearchScreen
 import helium314.keyboard.settings.dialogs.ThreeButtonAlertDialog
@@ -97,11 +98,13 @@ fun PersonalDictionaryScreen(
     if (selectedWord != null) {
         EditWordDialog(selectedWord!!, locale) { selectedWord = null }
     }
+    // Material's FabSpacing, 16 dp from the edges (the kit's PageGutter)
+    // https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Scaffold.kt#FabSpacing
     ExtendedFloatingActionButton(
         onClick = { selectedWord = Word("", null, null) },
         text = { Text(stringResource(R.string.user_dict_add_word_button)) },
         icon = { Icon(painter = painterResource(R.drawable.ic_edit), stringResource(R.string.user_dict_add_word_button)) },
-        modifier = Modifier.wrapContentSize(Alignment.BottomEnd).padding(all = 12.dp)
+        modifier = Modifier.wrapContentSize(Alignment.BottomEnd).padding(all = PageGutter)
             .then(Modifier.safeDrawingPadding())
     )
 }

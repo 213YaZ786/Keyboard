@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import helium314.keyboard.latin.ui.component.PageGutter
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -175,7 +177,9 @@ class EmojiSearchActivity : ComponentActivity() {
                             heightDp = with(localDensity) { it.size.height.toDp() }
                         }) {
                         val fontFamily = remember { KeyboardTypeface.customFontFamily() }
-                        Row(modifier = Modifier.fillMaxWidth().height(30.dp)) {
+                        // Material's minimum interactive size, 48 dp, and the kit's page gutter at the sides
+                        // https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/InteractiveComponentSize.kt#minimumInteractiveComponentSize
+                        Row(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = PageGutter)) {
                             IconButton(onClick = { cancel() }) {
                                 Icon(painter = painterResource(R.drawable.ic_arrow_back),
                                     stringResource(R.string.spoken_description_action_previous),

@@ -32,6 +32,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomAppBar
 import helium314.keyboard.latin.ui.component.BoldButton
+import helium314.keyboard.latin.ui.component.PageGutter
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
@@ -389,7 +390,7 @@ fun GestureDataScreen(
         Column(
             modifier = Modifier
                 .verticalScroll(scrollState)
-                .padding(horizontal = 12.dp)
+                .padding(horizontal = PageGutter)
                 .then(Modifier.padding(innerPadding)),
         ) {
             var showInfoDialog by remember { mutableStateOf(false) }
@@ -485,7 +486,9 @@ fun GestureDataScreen(
             icon = { NextScreenIcon() },
             modifier = Modifier
                 .wrapContentSize(Alignment.BottomEnd)
-                .padding(all = 12.dp)
+                // Material's FabSpacing, 16 dp (the kit's PageGutter)
+                // https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Scaffold.kt#FabSpacing
+                .padding(all = PageGutter)
                 .then(Modifier.safeDrawingPadding())
                 .fillMaxWidth(if (useWideLayout) 0.3f else 0.5f)
         )
@@ -496,7 +499,8 @@ fun GestureDataScreen(
             icon = { Icon(painter = painterResource(R.drawable.ic_ime_switcher), stringResource(R.string.gesture_data_next)) },
             modifier = Modifier
                 .wrapContentSize(Alignment.BottomStart)
-                .padding(all = 12.dp)
+                // Material's FabSpacing, as above
+                .padding(all = PageGutter)
                 .then(Modifier.safeDrawingPadding())
         )
 }

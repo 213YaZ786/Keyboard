@@ -162,7 +162,7 @@ abstract class ScreenshotBase {
 
     // The frame of every picture: SettingsActivity's Theme and glass ground, and a key per picture so
     // the saved state of one (a section opened, a scroll) does not decide the next.
-    private fun draw(plain: Boolean, dark: Boolean, held: Boolean, body: @Composable () -> Unit) {
+    protected fun draw(plain: Boolean, dark: Boolean, held: Boolean, body: @Composable () -> Unit) {
         glassOff(plain)
         localeChanged()
         val picture = pictures++
