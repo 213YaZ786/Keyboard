@@ -1,0 +1,13 @@
+New
+- The clipboard button always opens your clipboard, your last copy on top.
+- Each new copy or cut is offered in the bar for 2 minutes.
+- Berber (Algeria) layouts, Latin and Tifinagh, for a physical keyboard.
+- Suggestions for words that start with digits, such as 1abc.
+
+Fixes
+- With a physical keyboard and the bar alone, emoji and clipboard open.
+- Settings search opens in the title's place.
+- A simpler guide and About page.
+
+Security
+- Releases carry SHA-512 sums and a build attestation.

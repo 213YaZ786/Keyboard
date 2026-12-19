@@ -31,6 +31,8 @@ our Language app's translation and our Store's door, signed by us.
   callouts and the suggestion bar.
 - [FlorisBoard](https://github.com/florisboard/florisboard) (Apache-2.0): the
   clipboard layout, a clip's menu and the glide typing classifier.
+- [GrapheneOS's keyboard](https://github.com/GrapheneOS/platform_packages_inputmethods_LatinIME)
+  (Apache-2.0): each new copy offered in the bar for two minutes.
 - [ZXing](https://github.com/zxing/zxing) 3.5.4 (Apache-2.0): a clip shown as a
   QR code.
 - [Material Symbols](https://github.com/google/material-design-icons)
