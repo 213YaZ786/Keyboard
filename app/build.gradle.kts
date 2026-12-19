@@ -7,7 +7,7 @@ plugins {
     // Screens drawn on the JVM and compared, Roborazzi's README setup
     // (https://github.com/takahirom/roborazzi/blob/main/README.md): the suite's version, written out here since this
     // build has no version catalogue (HeliBoard's Gradle files).
-    id("io.github.takahirom.roborazzi") version "1.81.0"
+    id("io.github.takahirom.roborazzi") version "1.82.0"
 }
 
 android {
