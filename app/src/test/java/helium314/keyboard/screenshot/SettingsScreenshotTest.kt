@@ -71,6 +71,14 @@ import helium314.keyboard.settings.screens.TextCorrectionScreen
 import helium314.keyboard.settings.screens.ToolbarScreen
 import helium314.keyboard.settings.screens.gesturedata.GestureDataScreen
 import helium314.keyboard.settings.screens.gesturedata.ReviewScreen
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTouchInput
+import helium314.keyboard.latin.utils.GestureData
+import helium314.keyboard.latin.utils.GestureDataDao
+import helium314.keyboard.latin.utils.KeyboardInfo
+import helium314.keyboard.latin.utils.PointerData
+import helium314.keyboard.latin.utils.Suggestion
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -182,6 +190,30 @@ class SettingsScreenshotTest : ScreenshotBase() {
 
     @Test
     fun gestureDataReview() = captureMultiDevice("settings_gesture_data_review") { ReviewScreen {} }
+
+    // The real ReviewScreen over six entries saved through the app's own GestureDataDao (as GestureDataGathering saves them),
+    // the second one selected by a long press, as a finger selects it.
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/main/app/src/main/java/helium314/keyboard/settings/screens/gesturedata/ReviewScreen.kt#ReviewScreen
+    @Test
+    fun gestureDataReviewFull() {
+        val dao = GestureDataDao.getInstance(compose.activity)!!
+        val day = 86_400_000L
+        val base = 1_764_547_200_000L // 1 Dec 2025
+        listOf(
+            Triple("Hello", base + 3 * day + 36_000_000, false),
+            Triple("keyboard", base + 5 * day + 40_000_000, false),
+            Triple("Internationalization", base + 8 * day + 50_000_000, false),
+            Triple("مرحبا", base + 12 * day + 60_000_000, false),
+            Triple("ⴰⵣⵓⵍ", base + 15 * day + 70_000_000, false),
+            Triple("ok", base + 18 * day + 80_000_000, false)
+        ).forEach { (word, time, active) ->
+            dao.add(GestureData("com.example", null, word, emptyList(), listOf(Suggestion(word, 1)),
+                listOf(PointerData(0, 10, 10, 0)), KeyboardInfo(1080, 600, emptyList()), active, null), word, time)
+        }
+        captureMultiDevice("settings_gesture_data_review_full", interact = {
+            compose.onNodeWithText("keyboard").performTouchInput { longClick() }
+        }) { ReviewScreen {} }
+    }
 
     @Test
     fun advanced() = captureMultiDevice("settings_advanced") { AdvancedSettingsScreen {} }

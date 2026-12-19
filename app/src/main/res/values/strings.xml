@@ -252,6 +252,17 @@
     <string name="search_no_results">No results</string>
     <string name="personal_dictionary_empty">No words yet</string>
     <string name="gesture_data_empty">No gesture data</string>
+    <!-- Review screen: the date pill without a range, the range (two short dates), the four orders, the count, the share action -->
+    <string name="gesture_data_all_dates">All dates</string>
+    <string name="gesture_data_range_to">%1$s to %2$s</string>
+    <string name="gesture_data_sort_a_to_z">A to Z</string>
+    <string name="gesture_data_sort_z_to_a">Z to A</string>
+    <string name="gesture_data_sort_newest">Newest first</string>
+    <string name="gesture_data_sort_oldest">Oldest first</string>
+    <string name="gesture_data_selected_count">%1$d selected</string>
+    <string name="gesture_data_share">Share</string>
+    <!-- Review screen menu entry, shows only the newest entry of each word -->
+    <string name="gesture_data_single_instance_per_word">Show only one entry per word</string>
     <string name="emoji_recents_empty">No recent emoji</string>
     <string name="emoji_search_no_hit">No emoji</string>
     <string name="emoji_search_no_names">No emoji names for this language</string>
