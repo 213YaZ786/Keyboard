@@ -147,9 +147,14 @@ class ClipboardAdapter(
             typeface = itemTypeFace
             setTextColor(itemTextColor)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            // at the start of the reading side, the margins relative to it
+            // https://raw.githubusercontent.com/florisboard/florisboard/v0.5.2/app/src/main/kotlin/dev/patrickgold/florisboard/ime/clipboard/ClipboardInputLayout.kt#ClipboardInputLayout
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
             layoutParams = StaggeredGridLayoutManager.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 isFullSpan = true
-                setMargins((6 * density).toInt(), (6 * density).toInt(), (10 * density).toInt(), (6 * density).toInt())
+                setMargins(0, (6 * density).toInt(), 0, (6 * density).toInt())
+                marginStart = (6 * density).toInt()
+                marginEnd = (10 * density).toInt()
             }
         }
     }

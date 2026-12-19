@@ -8,6 +8,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_gravity="bottom"
+    android:layoutDirection="locale"
     android:orientation="vertical"
     android:visibility="gone"
     android:background="@android:color/transparent"
@@ -36,6 +37,7 @@
 
     <helium314.keyboard.keyboard.MainKeyboardView
         android:id="@+id/bottom_row_keyboard"
+        android:layoutDirection="ltr"
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />
 

@@ -273,6 +273,53 @@ class KeyboardScreenshotTest : ScreenshotBase() {
         }) { Keyboard() }
     }
 
+    // Point 57, draft: the page given back the system's direction as FlorisBoard's ImeUi does (the window forced LTR, each
+    // page set to the system's), its bottom row left to right; only the Arabic variant, the same data as the tests above
+    // https://raw.githubusercontent.com/florisboard/florisboard/v0.5.2/app/src/main/kotlin/dev/patrickgold/florisboard/FlorisImeService.kt#ImeUi
+    // https://raw.githubusercontent.com/florisboard/florisboard/v0.5.2/app/src/main/kotlin/dev/patrickgold/florisboard/ime/media/emoji/EmojiPaletteView.kt#EmojiPaletteView
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/test/java/helium314/keyboard/InputTest.kt#InputTest
+    private fun pageFollowsSystem(pageId: Int) {
+        val page = inputView!!.findViewById<View>(pageId)
+        page.layoutDirection = View.LAYOUT_DIRECTION_LOCALE
+        page.findViewById<View>(R.id.bottom_row_keyboard).layoutDirection = View.LAYOUT_DIRECTION_LTR
+    }
+
+    private fun captureArabicDraft(name: String, interact: () -> Unit) {
+        val phone = DefaultTestDevices.PHONE
+        captureForDevice(phone.description, phone.spec, name, qualifiers = "ar-ldrtl", interact = interact, window = true) { Keyboard() }
+    }
+
+    @Test
+    fun emojiRtlDraft() = captureArabicDraft("keyboard_emoji_rtl_draft") {
+        touchKey(KeyCode.EMOJI, MotionEvent.ACTION_DOWN)
+        touchKey(KeyCode.EMOJI, MotionEvent.ACTION_UP)
+        pageFollowsSystem(R.id.emoji_palettes_view)
+    }
+
+    @Test
+    fun clipboardRtlDraft() = withClipboardHistory {
+        captureArabicDraft("keyboard_clipboard_rtl_draft") {
+            val dao = ClipboardDao.getInstance(latinIME)!!
+            dao.clear()
+            val now = System.currentTimeMillis()
+            dao.addClip(now - 3, true, "See you at 8")
+            dao.addClip(now - 2, false, "The meeting is moved to Thursday afternoon, in the large room on the second floor, " +
+                "with the whole team and the people from the other office.")
+            dao.addClip(now - 1, false, "4417 1234 5678 9113", sensitive = true)
+            startField(InputType.TYPE_CLASS_TEXT)
+            keyboardSwitcher.setClipboardKeyboard()
+            pageFollowsSystem(R.id.clipboard_history_view)
+        }
+    }
+
+    @Test
+    fun clipboardHistoryOffRtlDraft() = withPrimaryClip {
+        captureArabicDraft("keyboard_clipboard_off_rtl_draft") {
+            openHistoryOffPage(withClip = true)
+            pageFollowsSystem(R.id.clipboard_history_view)
+        }
+    }
+
     private fun withPrimaryClip(body: () -> Unit) {
         try {
             body()

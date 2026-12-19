@@ -57,6 +57,12 @@ public final class EmojiCategoryPageIndicatorView extends View {
         final float top = 0.0f;
         final float right = Math.min(left + unitWidth, width);
         final float bottom = height * BOTTOM_MARGIN_RATIO;
+        if (getLayoutDirection() == LAYOUT_DIRECTION_RTL) {
+            // placed from the right: the mirror of the left to right bar, the paddings swapped
+            final float rightPadding = getPaddingRight();
+            canvas.drawRect(mWidth - rightPadding - right, top, mWidth - rightPadding - left, bottom, mPaint);
+            return;
+        }
         canvas.drawRect(left + leftPadding, top, right + leftPadding, bottom, mPaint);
     }
 }
