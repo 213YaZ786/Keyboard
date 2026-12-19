@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.screenshot
 
+import androidx.compose.material3.Text
+import helium314.keyboard.settings.dialogs.ThreeButtonAlertDialog
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
@@ -11,6 +13,7 @@ import helium314.keyboard.latin.R
 import helium314.keyboard.latin.settings.SettingsSubtype
 import helium314.keyboard.latin.ui.component.SetupTile
 import helium314.keyboard.latin.ui.icon.AppIcons
+import helium314.keyboard.settings.SpellCheckerSettingsScreen
 import helium314.keyboard.settings.WelcomeContent
 import helium314.keyboard.settings.WelcomeWizard
 import helium314.keyboard.settings.initPreview
@@ -78,11 +81,42 @@ class SettingsScreenshotTest : ScreenshotBase() {
         MoreSettingsScreen({}, {}, {}, {}, {}, {}, {}, {}, {}, {})
     }
 
+    // Each as a test of Now in Android's ForYouScreenScreenshotTests, one state per test:
+    // https://github.com/android/nowinandroid/blob/main/feature/foryou/impl/src/test/kotlin/com/google/samples/apps/nowinandroid/feature/foryou/impl/ForYouScreenScreenshotTests.kt#ForYouScreenScreenshotTests
+    // ThreeButtonAlertDialog without a confirm button: Neutral and Cancel share the width, each in its half.
+    @Test
+    fun dialogThreeButtons() = captureMultiDevice("settings_dialog_three_buttons") {
+        ThreeButtonAlertDialog(
+            onDismissRequest = {},
+            onConfirmed = {},
+            title = { Text("Title") },
+            content = { Text("One line of text") },
+            confirmButtonText = null,
+            neutralButtonText = "Default"
+        )
+    }
+
+    @Test
+    fun dialogOkCancel() = captureMultiDevice("settings_dialog_ok_cancel") {
+        ThreeButtonAlertDialog(
+            onDismissRequest = {},
+            onConfirmed = {},
+            title = { Text("Title") },
+            content = { Text("One line of text") }
+        )
+    }
+
     @Test
     fun about() = captureMultiDevice("settings_about") { AboutScreen {} }
 
     @Test
     fun textCorrection() = captureMultiDevice("settings_text_correction") { TextCorrectionScreen {} }
+
+    // Written as Now in Android's screenshot tests of a screen, one test per state:
+    // https://github.com/android/nowinandroid/blob/main/core/screenshot-testing/src/main/kotlin/com/google/samples/apps/nowinandroid/core/testing/util/DefaultRoborazziOptions.kt
+    // the page the system's spell checker settings open, as every other page (same as textCorrection above)
+    @Test
+    fun spellChecker() = captureMultiDevice("settings_spell_checker") { SpellCheckerSettingsScreen {} }
 
     @Test
     fun preferences() = captureMultiDevice("settings_preferences") { PreferencesScreen {} }

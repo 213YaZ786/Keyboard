@@ -5,10 +5,7 @@
  */
 package helium314.keyboard.settings.dialogs
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.ui.unit.dp
 import helium314.keyboard.latin.ui.component.BoldButton
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -26,7 +23,7 @@ import helium314.keyboard.latin.utils.previewDark
 // Keyboard: the dialog is Material's AlertDialog made of glass, ZoneAlertDialog (latin/ui/component/ZoneDialog.kt, the
 // panes kit as in Calculator's SettingsScreen, https://github.com/213YaZ786/Calculator/blob/main/app/src/main/java/com/yaz/calculator/feature/settings/SettingsScreen.kt),
 // with the same title, content and buttons. Its paddings are Material's, so [reducePadding] has no effect; the neutral
-// button sits beside Cancel, in the dismiss slot of AlertDialog.
+// button is ZoneAlertDialog's neutralButton slot (AlertController's BUTTON_NEUTRAL).
 @Composable
 fun ThreeButtonAlertDialog(
     onDismissRequest: () -> Unit,
@@ -53,26 +50,24 @@ fun ThreeButtonAlertDialog(
                 else content()
             }
         },
+        // Keyboard: the dialog buttons are BoldButton (latin/ui/component/BoldButtons.kt, the panes kit), the confirming
+        // one the prominent kind (filled = true). ZoneDialogButtons gives each slot an equal share: Cancel takes the
+        // confirm slot when there is no confirm button, so the buttons are not left in one half.
         confirmButton = {
             if (confirmButtonText != null)
-                // Keyboard: the dialog buttons are BoldButton (latin/ui/component/BoldButtons.kt, the panes kit, used as in
-                // https://github.com/213YaZ786/Calculator/blob/main/app/src/main/java/com/yaz/calculator/feature/main/WelcomeScreen.kt),
-                // the confirming one the prominent kind (filled = true).
                 BoldButton(
                     enabled = checkOk(),
                     filled = true,
                     onClick = { onConfirmed(); onDismissRequest() },
                 ) { Text(confirmButtonText) }
+            else BoldButton(onClick = onDismissRequest) { Text(cancelButtonText) }
         },
-        dismissButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (neutralButtonText != null)
-                    BoldButton(
-                        onClick = onNeutral
-                    ) { Text(neutralButtonText) }
-                BoldButton(onClick = onDismissRequest) { Text(cancelButtonText) }
-            }
-        },
+        dismissButton = if (confirmButtonText != null) {
+            { BoldButton(onClick = onDismissRequest) { Text(cancelButtonText) } }
+        } else null,
+        neutralButton = if (neutralButtonText != null) {
+            { BoldButton(onClick = onNeutral) { Text(neutralButtonText) } }
+        } else null,
         properties = properties
     )
 }

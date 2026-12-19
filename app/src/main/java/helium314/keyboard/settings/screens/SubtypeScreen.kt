@@ -3,6 +3,7 @@ package helium314.keyboard.settings.screens
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import helium314.keyboard.settings.WithSmallTitle
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -226,10 +227,13 @@ fun SubtypeScreen(
                         }
                     }
                 }
-                PreferenceCategory(stringResource(R.string.settings_screen_secondary_layouts))
-                LayoutType.entries.forEach { type ->
+                // One section titled Secondary layouts, each type a WithSmallTitle over its field, as HeliBoard's
+                // https://github.com/HeliBorg/HeliBoard/blob/main/app/src/main/java/helium314/keyboard/settings/screens/SubtypeScreen.kt
+                PreferenceSection(stringResource(R.string.settings_screen_secondary_layouts)) {
+                  Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                  LayoutType.entries.forEach { type ->
                     if (type == LayoutType.MAIN) return@forEach
-                    SubtypeSection(stringResource(type.displayNameId)) {
+                    WithSmallTitle(stringResource(type.displayNameId), Modifier.padding(start = 8.dp)) {
                         val explicitLayout = currentSubtype.layoutName(type)
                         val layout = explicitLayout ?: Settings.readDefaultLayoutName(type, prefs)
                         val defaultLayouts = LayoutUtils.getAvailableLayouts(type, ctx)
@@ -275,6 +279,8 @@ fun SubtypeScreen(
                                 )
                         }
                     }
+                  }
+                  }
                 }
         }
         if (showSecondaryLocaleDialog)

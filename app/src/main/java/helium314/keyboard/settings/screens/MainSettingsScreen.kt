@@ -116,7 +116,7 @@ fun MainSettingsScreen(
             }
             PreferenceSection(null) {
                 Preference(
-                    name = stringResource(R.string.settings_screen_advanced),
+                    name = stringResource(R.string.settings_screen_more),
                     onClick = onClickAdvanced,
                     icon = R.drawable.ic_settings_advanced
                 ) { NextScreenIcon() }

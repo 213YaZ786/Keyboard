@@ -46,6 +46,8 @@
     <string name="settings_screen_correction">Text correction</string>
     <!-- Settings screen title for advanced settings -->
     <string name="settings_screen_advanced">Advanced</string>
+    <string name="settings_screen_more">More settings</string>
+    <string name="more_options">More options</string>
     <!-- Settings screen title for keyboard theme settings -->
     <string name="settings_screen_theme">Theme</string>
     <!-- Settings category title for Preference/Input settings -->
@@ -1028,6 +1030,8 @@ New dictionary:
     <string name="delete_confirmation">Really delete %s?</string>
     <!-- Message when chosen name is invalid (empty or already taken) -->
     <string name="name_invalid">Invalid name</string>
+    <string name="color_theme_name">Name</string>
+    <string name="settings_screen_spell_checker">Spell checker</string>
     <!-- Description indicating a subtype in Locales & Layouts has customizations -->
     <string name="custom_subtype">Custom subtype</string>
     <!-- Name for landscape orientation, used in various settings -->

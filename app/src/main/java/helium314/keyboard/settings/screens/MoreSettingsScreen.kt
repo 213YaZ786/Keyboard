@@ -38,7 +38,7 @@ fun MoreSettingsScreen(
 ) {
     SearchSettingsScreen(
         onClickBack = onClickBack,
-        title = stringResource(R.string.settings_screen_advanced),
+        title = stringResource(R.string.settings_screen_more),
         settings = emptyList(),
     ) {
         SettingsPage {

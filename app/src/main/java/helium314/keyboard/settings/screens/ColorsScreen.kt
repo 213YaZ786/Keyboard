@@ -23,8 +23,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import helium314.keyboard.latin.ui.component.GlassSwitch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -55,13 +53,14 @@ import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.getActivity
 import helium314.keyboard.latin.utils.prefs
-import helium314.keyboard.latin.utils.CloseIcon
 import helium314.keyboard.latin.utils.IntentUtils
 import helium314.keyboard.settings.SearchScreen
 import helium314.keyboard.settings.SettingsActivity
 import helium314.keyboard.latin.utils.Theme
-import helium314.keyboard.settings.contentTextDirectionStyle
+import androidx.compose.ui.text.style.TextOverflow
 import helium314.keyboard.settings.dialogs.ColorPickerDialog
+import helium314.keyboard.settings.dialogs.TextInputDialog
+import helium314.keyboard.settings.preferences.Preference
 import helium314.keyboard.latin.utils.previewDark
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -122,6 +121,7 @@ fun ColorsScreen(
     fun ColorSetting.displayColor() = if (auto == true) KeyboardTheme.determineUserColor(userColors, ctx, name, isNight)
         else color ?: KeyboardTheme.determineUserColor(userColors, ctx, name, isNight)
 
+    var showNameDialog by rememberSaveable { mutableStateOf(false) }
     var chosenColorString: String by rememberSaveable { mutableStateOf("") }
     val chosenColor = runCatching { Json.decodeFromString<ColorSetting?>(chosenColorString) }.getOrNull()
     val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -130,28 +130,8 @@ fun ColorsScreen(
         ctx.getActivity()?.contentResolver?.openOutputStream(uri)?.writer()?.use { it.write(getColorString(prefs, newThemeName.text)) }
     }
     SearchScreen(
-        title = {
-            var nameValid by rememberSaveable { mutableStateOf(true) }
-            var nameField by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(newThemeName) }
-            TextField(
-                value = nameField,
-                onValueChange = {
-                    nameValid = KeyboardTheme.renameUserColors(newThemeName.text, it.text, prefs)
-                    if (nameValid) {
-                        newThemeName = it
-                        SettingsActivity.forceTheme = newThemeName.text
-                    }
-                    nameField = it
-                },
-                isError = !nameValid,
-//                supportingText = { if (!nameValid) Text(stringResource(R.string.name_invalid)) } // todo: this is cutting off bottom half of the actual text...
-                trailingIcon = { if (!nameValid) CloseIcon(R.string.name_invalid) },
-                singleLine = true,
-                textStyle = contentTextDirectionStyle,
-                // Keyboard: the name sits on the title's pill of glass, without a field of its own behind it
-                colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent, errorContainerColor = Color.Transparent),
-            )
-        },
+        // Keyboard: the title is the theme's name as plain text, as every page's; the name is edited in the first row
+        title = { Text(newThemeName.text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         menu = listOf(
             stringResource(R.string.main_colors) to { KeyboardTheme.writeUserMoreColors(prefs, newThemeName.text, 0) },
             stringResource(R.string.more_colors) to { KeyboardTheme.writeUserMoreColors(prefs, newThemeName.text, 1) },
@@ -172,13 +152,23 @@ fun ColorsScreen(
             val result = shownColors.filter { color ->
                 color.displayName.split(" ", "_").any { it.startsWith(search, true) }
             }
-            if (moreColors == 2) result.toMutableList<ColorSetting?>().apply { add(0, null) }
-            else result
+            val withWarning = if (moreColors == 2) result.toMutableList<ColorSetting?>().apply { add(0, null) }
+                else result.toMutableList<ColorSetting?>()
+            // the Name row heads the content like the warning, a sentinel item, only while no search is typed
+            if (search.isBlank()) withWarning.add(0, NameRowItem)
+            withWarning
         },
         itemContent = { colorSetting ->
-            if (colorSetting == null)
+            if (colorSetting === NameRowItem)
+                Preference(
+                    name = stringResource(R.string.color_theme_name),
+                    description = newThemeName.text,
+                    onClick = { showNameDialog = true },
+                )
+            else if (colorSetting == null)
                 Text( // not a colorSetting, but still best done as part of the list
                     stringResource(R.string.all_colors_warning),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -216,6 +206,21 @@ fun ColorsScreen(
                 }
         }
     )
+    if (showNameDialog)
+        // https://raw.githubusercontent.com/HeliBorg/HeliBoard/main/app/src/main/java/helium314/keyboard/settings/dialogs/TextInputDialog.kt
+        TextInputDialog(
+            onDismissRequest = { showNameDialog = false },
+            onConfirmed = {
+                // what onValueChange did: rename, then the new name is the page's and forces the theme
+                if (KeyboardTheme.renameUserColors(newThemeName.text, it, prefs)) {
+                    newThemeName = TextFieldValue(it)
+                    SettingsActivity.forceTheme = newThemeName.text
+                }
+            },
+            title = { Text(stringResource(R.string.color_theme_name)) },
+            initialText = newThemeName.text,
+            checkTextValid = { isThemeNameValid(prefs, newThemeName.text, it) },
+        )
     if (chosenColor != null) {
         val oldAllColors = KeyboardTheme.readUserAllColors(prefs, newThemeName.text, null)
         ColorPickerDialog(
@@ -240,6 +245,18 @@ fun ColorsScreen(
             }
         }
     }
+}
+
+// the header row of the page: a sentinel item, never a colour
+private val NameRowItem = ColorSetting("", null, null)
+
+// the rule of renameUserColors and getExistingThemeNames, without renaming:
+// https://raw.githubusercontent.com/HeliBorg/HeliBoard/main/app/src/main/java/helium314/keyboard/keyboard/KeyboardTheme.kt#renameUserColors
+private fun isThemeNameValid(prefs: SharedPreferences, from: String, to: String): Boolean {
+    if (to.isBlank()) return false
+    if (to == from) return true
+    val prefixes = listOf(Settings.PREF_USER_COLORS_PREFIX, Settings.PREF_USER_ALL_COLORS_PREFIX, Settings.PREF_USER_MORE_COLORS_PREFIX)
+    return prefs.all.keys.none { key -> prefixes.any { key == it + to } }
 }
 
 private fun getColorString(prefs: SharedPreferences, themeName: String): String {

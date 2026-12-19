@@ -46,10 +46,11 @@ import helium314.keyboard.latin.utils.dpToPx
 @Composable
 fun WithSmallTitle(
     description: String,
+    titleModifier: Modifier = Modifier, // SubtypeScreen aligns it with its DropDownFields' text
     content: @Composable () -> Unit,
 ) {
     Column {
-        Text(description, style = MaterialTheme.typography.titleSmall)
+        Text(description, titleModifier, style = MaterialTheme.typography.titleSmall)
         content()
     }
 }

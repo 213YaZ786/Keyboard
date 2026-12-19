@@ -10,17 +10,11 @@ import android.view.inputmethod.InputMethodManager
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
@@ -29,7 +23,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -44,7 +37,6 @@ import helium314.keyboard.latin.define.DebugFlags
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.ui.glass.LocalGlass
 import helium314.keyboard.latin.ui.glass.glassGround
-import helium314.keyboard.latin.utils.BackButton
 import helium314.keyboard.latin.utils.DeviceProtectedUtils
 import helium314.keyboard.latin.utils.ExecutorUtils
 import helium314.keyboard.latin.utils.GestureDataGatheringSettings
@@ -119,26 +111,7 @@ open class SettingsActivity :ComponentActivity(), SharedPreferences.OnSharedPref
                     ) }
                     var showGuide by rememberSaveable { mutableStateOf(false) }
                     if (spellchecker)
-                        Scaffold(
-                            contentWindowInsets = WindowInsets.safeDrawing,
-                            containerColor = Color.Transparent, // Keyboard: glass ground behind
-                            contentColor = MaterialTheme.colorScheme.onBackground
-                        ) { innerPadding ->
-                            Column(Modifier.padding(innerPadding)) {
-                                TopAppBar(
-                                    title = { Text(stringResource(R.string.android_spell_checker_settings)) },
-                                    windowInsets = WindowInsets(0),
-                                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-                                    navigationIcon = {
-                                        BackButton { this@SettingsActivity.finish() }
-                                    },
-                                )
-                                settingsContainer[Settings.PREF_USE_CONTACTS]!!.Preference()
-                                settingsContainer[Settings.PREF_USE_APPS]!!.Preference()
-                                settingsContainer[Settings.PREF_BLOCK_POTENTIALLY_OFFENSIVE]!!.Preference()
-                                settingsContainer[Settings.PREF_SPELLCHECK_SUGGEST]!!.Preference()
-                            }
-                        }
+                        SpellCheckerSettingsScreen(onClickBack = { this@SettingsActivity.finish() })
                     else {
                         CompositionLocalProvider(LocalOpenGuide provides { showGuide = true }) {
                             SettingsNavHost(onClickBack = { this@SettingsActivity.finish() })
@@ -269,6 +242,23 @@ open class SettingsActivity :ComponentActivity(), SharedPreferences.OnSharedPref
     override fun onSharedPreferenceChanged(prefereces: SharedPreferences?, key: String?) {
         prefChanged()
     }
+}
+
+// Keyboard: the spell checker's page drawn as every other page, the same four keys as before, built as
+// https://raw.githubusercontent.com/HeliBorg/HeliBoard/main/app/src/main/java/helium314/keyboard/settings/screens/TextCorrectionScreen.kt#TextCorrectionScreen
+// (SearchSettingsScreen with its title and its settings)
+@Composable
+fun SpellCheckerSettingsScreen(onClickBack: () -> Unit) {
+    SearchSettingsScreen(
+        onClickBack = onClickBack,
+        title = stringResource(R.string.settings_screen_spell_checker),
+        settings = listOf(
+            Settings.PREF_USE_CONTACTS,
+            Settings.PREF_USE_APPS,
+            Settings.PREF_BLOCK_POTENTIALLY_OFFENSIVE,
+            Settings.PREF_SPELLCHECK_SUGGEST,
+        )
+    )
 }
 
 // duplicate of SettingsActivity so we can launch it when the app icon is disabled in Android 9 and older

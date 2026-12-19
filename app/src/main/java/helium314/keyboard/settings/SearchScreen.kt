@@ -30,8 +30,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -57,6 +55,9 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import helium314.keyboard.latin.R
+import helium314.keyboard.latin.ui.component.DropdownMenuGroup
+import helium314.keyboard.latin.ui.component.DropdownMenuItem
+import helium314.keyboard.latin.ui.component.GlassMenu
 import helium314.keyboard.latin.navigation.LocalReadableInset
 import helium314.keyboard.latin.navigation.ReadableScroll
 import helium314.keyboard.latin.ui.component.FloatingAction
@@ -316,16 +317,20 @@ private fun TopWithMenu(
             action()
             Box {
                 var showMenu by remember { mutableStateOf(false) }
-                FloatingAction(AppIcons.More, "menu", { showMenu = true })
-                DropdownMenu(
+                FloatingAction(AppIcons.More, stringResource(R.string.more_options), { showMenu = true })
+                // Keyboard: the kit's GlassMenu, composed in the anchor's Box as Material's DropdownMenu sits in its anchor's
+                // https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Menu.kt#DropdownMenu
+                GlassMenu(
                     expanded = showMenu,
                     onDismissRequest = { showMenu = false }
                 ) {
-                    menu.forEach {
-                        DropdownMenuItem(
-                            text = { Text(it.first) },
-                            onClick = { showMenu = false; it.second() }
-                        )
+                    DropdownMenuGroup(0, 1) {
+                        menu.forEach {
+                            DropdownMenuItem(
+                                text = it.first,
+                                onClick = { showMenu = false; it.second() }
+                            )
+                        }
                     }
                 }
             }
