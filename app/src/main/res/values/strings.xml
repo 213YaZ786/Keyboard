@@ -891,6 +891,9 @@ New dictionary:
     <!-- About screen: shows the setup pages again -->
     <string name="about_guide">Guide</string>
     <string name="about_guide_summary">See the welcome pages again</string>
+    <!-- Keyboard: About's source row, as Dialer's -->
+    <string name="about_source_code">Source code</string>
+    <string name="about_source_code_summary">GitHub</string>
     <!-- version for about screen -->
     <string name="version">Version</string>
     <!-- github repo link for about screen -->

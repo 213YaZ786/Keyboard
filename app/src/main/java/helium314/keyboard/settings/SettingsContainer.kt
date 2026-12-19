@@ -72,14 +72,10 @@ object SettingsWithoutKey {
     const val DELETE_LEARNED_WORDS = "delete_learned_words" // Keyboard
     const val UPDATE_SOURCE = "update_source" // Keyboard: Modules' UpdateSourceRow
     const val GLASS_EFFECTS = "glass_effects" // Keyboard: the suite's Glass effects, the style Glass or Material
-    const val APP = "app"
     const val GUIDE = "guide"
     const val VERSION = "version"
     const val LICENSE = "license"
-    const val HIDDEN_FEATURES = "hidden_features"
     const val GITHUB = "github"
-    const val GITHUB_WIKI = "github_wiki"
-    const val COMMUNITY_LINKS = "community_links"
     const val SAVE_LOG = "save_log"
     const val BACKUP_RESTORE = "backup_restore"
     const val DEBUG_SETTINGS = "screen_debug"
