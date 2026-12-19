@@ -77,6 +77,7 @@ fun AdvancedSettingsScreen(
         Settings.PREF_DELETE_SWIPE,
         // Keyboard: listed only when the swipe is on, as this list hides the items that depend on another
         if (prefs.getBoolean(Settings.PREF_DELETE_SWIPE, Defaults.PREF_DELETE_SWIPE)) Settings.PREF_DELETE_SWIPE_WORDS else null,
+        Settings.PREF_BACKSPACE_STICKY,
         Settings.PREF_SPACE_TO_CHANGE_LANG,
         Settings.PREFS_LONG_PRESS_SYMBOLS_FOR_NUMPAD,
         Settings.PREF_ENABLE_EMOJI_ALT_PHYSICAL_KEY,
@@ -174,6 +175,9 @@ fun createAdvancedSettings(context: Context) = listOf(
     // Keyboard: words or letters for the swipe from Delete, a Setting like the switches of this list
     Setting(context, Settings.PREF_DELETE_SWIPE_WORDS, R.string.delete_swipe_words, R.string.delete_swipe_words_summary) {
         SwitchPreference(it, Defaults.PREF_DELETE_SWIPE_WORDS)
+    },
+    Setting(context, Settings.PREF_BACKSPACE_STICKY, R.string.sticky_backspace, R.string.sticky_backspace_summary) {
+        SwitchPreference(it, Defaults.PREF_BACKSPACE_STICKY)
     },
     Setting(context, Settings.PREF_SPACE_TO_CHANGE_LANG,
         R.string.prefs_long_press_keyboard_to_change_lang,

@@ -4,7 +4,10 @@
 
 package helium314.keyboard.keyboard.touch
 
+import android.os.SystemClock
 import android.text.InputType
+import android.view.MotionEvent
+import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import android.view.inputmethod.EditorInfo
 import androidx.core.content.edit
 import com.android.inputmethod.keyboard.ProximityInfo
@@ -62,6 +65,8 @@ class TouchResolverTest {
 
     @Before fun setUp() {
         TouchResolver.model = null
+        TouchResolver.lastBackspaceActivationAtMs = 0L
+        SystemClock.setCurrentTimeMillis(1_000_000L)
         val built = buildKeyboard()
         keyboard = built
         plain = KeyDetector().apply { setKeyboard(built, 0f, 0f) }
@@ -70,6 +75,7 @@ class TouchResolverTest {
 
     @After fun tearDown() {
         TouchResolver.model = null
+        TouchResolver.lastBackspaceActivationAtMs = 0L
     }
 
     private fun key(c: Char): Key = keyboard.sortedKeys.first { it.code == c.code }
@@ -206,6 +212,95 @@ class TouchResolverTest {
         val weight = TouchResolver.record(keyboard, c, c.x + c.width / 2, c.y + c.height - 1, 0f, true)
         assertEquals(OffsetModel.NOT_RECORDED_WEIGHT, weight)
         assertNotEquals(1L, model.totalSamples)
+    }
+
+    // D-361 (point 53): the sticky Backspace, from AdaptKey's resolveKey and isWithinBackspaceStickyZone
+    // https://raw.githubusercontent.com/m-froehlich/adaptkey/main/app/src/main/kotlin/de/froehlichmedia/adaptkey/keyboard/AdaptKeyboardView.kt#resolveKey
+    // The set-up of tapAtG above (tracker statics, as MainKeyboardView sets them) with the switch loaded into Settings.
+    private fun stickyReady(on: Boolean = true) {
+        latinIME.prefs().edit { clear(); putBoolean(Settings.PREF_BACKSPACE_STICKY, on) }
+        val sv = settingsValues()
+        Settings.getInstance().loadSettings(latinIME, sv.mLocale, sv.mInputAttributes)
+        val attrs = latinIME.obtainStyledAttributes(null, R.styleable.MainKeyboardView, R.attr.mainKeyboardViewStyle, R.style.MainKeyboardView)
+        PointerTracker.init(attrs, Mockito.mock(TimerProxy::class.java), Mockito.mock(DrawingProxy::class.java))
+        PointerTracker.setKeyDetector(main)
+    }
+
+    // https://raw.githubusercontent.com/m-froehlich/adaptkey/main/app/src/main/kotlin/de/froehlichmedia/adaptkey/keyboard/AdaptKeyboardView.kt#resolveKey
+    // Robolectric's clock starts near 0, inside the 400 ms of an unset lastBackspaceActivationAtMs: the tests live later
+    private fun clock(ms: Long) { SystemClock.setCurrentTimeMillis(2_000_000L + ms) }
+
+    // https://raw.githubusercontent.com/m-froehlich/adaptkey/main/app/src/main/kotlin/de/froehlichmedia/adaptkey/keyboard/AdaptKeyboardView.kt#beginPress
+    // A real ACTION_DOWN on Backspace, through the tracker's onDownEventInternal.
+    private fun pressBackspace() {
+        val d = keyboard.sortedKeys.first { it.code == KeyCode.DELETE }
+        val t = SystemClock.uptimeMillis()
+        val down = MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, cx(d), cy(d), 0)
+        PointerTracker.getPointerTracker(0).processMotionEvent(down, main)
+        down.recycle()
+    }
+
+    // https://raw.githubusercontent.com/m-froehlich/adaptkey/main/app/src/main/kotlin/de/froehlichmedia/adaptkey/keyboard/AdaptKeyboardView.kt#resolveKey
+    private fun resolveAt(x: Float, y: Float): Key? = TouchResolver.resolveKey(keyboard, x.toInt(), y.toInt(), plain.detectHitKey(x.toInt(), y.toInt()))
+
+    // https://raw.githubusercontent.com/m-froehlich/adaptkey/main/app/src/main/kotlin/de/froehlichmedia/adaptkey/keyboard/AdaptKeyboardView.kt#isWithinBackspaceStickyZone
+    // 20 % of M's width from its right edge, the side nearest Backspace.
+    private fun nextToMRight(): Pair<Float, Float> { val m = key('m'); return m.x + m.width * 0.8f to cy(m) }
+
+    private val backspace get() = keyboard.sortedKeys.first { it.code == KeyCode.DELETE }
+
+    @Test fun `a re-tap near Backspace within 400 ms stays Backspace`() {
+        stickyReady(); clock(10_000); pressBackspace(); clock(10_100)
+        val (x, y) = nextToMRight()
+        assertEquals(backspace, resolveAt(x, y))
+    }
+
+    @Test fun `the top of the key below Backspace stays Backspace`() {
+        stickyReady(); clock(10_000); pressBackspace(); clock(10_100)
+        val b = backspace
+        val below = keyboard.sortedKeys.filter { it.y >= b.y + b.height && it.x < b.x + b.width && it.x + it.width > b.x }.minByOrNull { it.y }
+        assertNotNull(below)
+        assertEquals(b, resolveAt(cx(below), below.y + below.height * 0.2f))
+    }
+
+    @Test fun `401 ms after the press the tap is M`() {
+        stickyReady(); clock(10_000); pressBackspace(); clock(10_401)
+        val (x, y) = nextToMRight()
+        assertEquals(key('m'), resolveAt(x, y))
+    }
+
+    @Test fun `a tap on the far side of M is M`() {
+        stickyReady(); clock(10_000); pressBackspace(); clock(10_100)
+        val m = key('m')
+        assertEquals(m, resolveAt(m.x + m.width * 0.2f, cy(m)))
+    }
+
+    @Test fun `the switch off keeps M`() {
+        stickyReady(on = false); clock(10_000); pressBackspace(); clock(10_100)
+        val (x, y) = nextToMRight()
+        assertEquals(key('m'), resolveAt(x, y))
+    }
+
+    @Test fun `a tap inside space stays space`() {
+        stickyReady(); clock(10_000); pressBackspace(); clock(10_100)
+        val s = key(' ')
+        assertEquals(s, resolveAt(cx(s), cy(s)))
+    }
+
+    @Test fun `a repeat of Backspace re-arms the zone`() {
+        stickyReady(); clock(10_000); pressBackspace()
+        clock(10_350); PointerTracker.getPointerTracker(0).onKeyRepeat(KeyCode.DELETE, 1)
+        clock(10_700)
+        val (x, y) = nextToMRight()
+        assertEquals(backspace, resolveAt(x, y))
+    }
+
+    @Test fun `the zone works with no model and under the warm-up`() {
+        stickyReady(); TouchResolver.model = null; clock(10_000); pressBackspace(); clock(10_100)
+        val (x, y) = nextToMRight()
+        assertEquals(backspace, resolveAt(x, y))
+        TouchResolver.model = OffsetModel()
+        assertEquals(backspace, resolveAt(x, y))
     }
 
     private fun buildKeyboard(): Keyboard {

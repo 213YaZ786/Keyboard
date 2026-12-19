@@ -108,6 +108,13 @@ import helium314.keyboard.settings.SettingsPage
 import helium314.keyboard.settings.SettingsSections
 import helium314.keyboard.settings.preferences.Preference
 import helium314.keyboard.settings.preferences.SwitchPreference
+import helium314.keyboard.keyboard.KeyboardActionListener
+import helium314.keyboard.latin.core.net.KeyboardNetwork
+import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.utils.UserLibrary
+import helium314.keyboard.settings.SettingsActivity
+import helium314.keyboard.settings.SettingsWithoutKey
+import helium314.keyboard.settings.screens.createAdvancedSettings
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -276,6 +283,13 @@ class SettingsScreenshotTest : ScreenshotBase() {
     @Test
     fun draftDebugExport() = captureMultiDevice("settings_debug_export_draft") { DraftDebugExport() }
 
+    // Point 53: Advanced with the new row "Sticky Backspace" after the delete swipe's words row, as the setting reads in
+    // https://raw.githubusercontent.com/m-froehlich/adaptkey/main/app/src/main/kotlin/de/froehlichmedia/adaptkey/settings/SettingsStore.kt#KEY_BACKSPACE_STICKY_ENABLED
+    // drawn as a screen per state in
+    // https://raw.githubusercontent.com/android/nowinandroid/main/feature/foryou/impl/src/test/kotlin/com/google/samples/apps/nowinandroid/feature/foryou/impl/ForYouScreenScreenshotTests.kt#ForYouScreenScreenshotTests
+    @Test
+    fun draftStickyBackspace() = captureMultiDevice("settings_advanced_sticky_draft") { DraftAdvancedSticky() }
+
     @Test
     fun appearance() = captureMultiDevice("settings_appearance") { AppearanceScreen {} }
 
@@ -380,6 +394,71 @@ private fun DraftDebugExport() {
     SearchSettingsScreen(onClickBack = {}, title = stringResource(R.string.debug_settings_title), settings = emptyList()) {
         SettingsPage {
             SettingsSections(items) { item -> settings.first { it.key == item }.Preference() }
+        }
+    }
+}
+
+// Point 53: AdvancedSettingsScreen's list as it is today (AdvancedScreen.kt), its rows from createAdvancedSettings, plus the
+// row "backspace_sticky" (default true, as KEY_BACKSPACE_STICKY_ENABLED) right after PREF_DELETE_SWIPE_WORDS:
+// https://raw.githubusercontent.com/m-froehlich/adaptkey/main/app/src/main/kotlin/de/froehlichmedia/adaptkey/settings/SettingsStore.kt#KEY_BACKSPACE_STICKY_ENABLED
+// Our page:
+// https://raw.githubusercontent.com/213YaZ786/Keyboard/main/app/src/main/java/helium314/keyboard/settings/screens/AdvancedScreen.kt#AdvancedSettingsScreen
+// The strings are literal here (the row's resources do not exist yet); a Setting needs a string resource, so the row
+// is a SwitchPreference with its text.
+@Composable
+private fun DraftAdvancedSticky() {
+    val ctx = LocalContext.current
+    val prefs = ctx.prefs()
+    val settings = createAdvancedSettings(ctx)
+    val items = listOf(
+        Settings.PREF_ALWAYS_INCOGNITO_MODE,
+        Settings.PREF_KEY_LONGPRESS_TIMEOUT,
+        Settings.PREF_SPACE_HORIZONTAL_SWIPE,
+        Settings.PREF_SPACE_VERTICAL_SWIPE,
+        if (Settings.readHorizontalSpaceSwipe(prefs) == KeyboardActionListener.SwipeAction.SWITCH_LANGUAGE
+            || Settings.readVerticalSpaceSwipe(prefs) == KeyboardActionListener.SwipeAction.SWITCH_LANGUAGE)
+            Settings.PREF_LANGUAGE_SWIPE_DISTANCE else null,
+        if (Settings.readVerticalSpaceSwipe(prefs) == KeyboardActionListener.SwipeAction.TOUCHPAD_MODE)
+            Settings.PREF_TOUCHPAD_SENSITIVITY else null,
+        if (Settings.readVerticalSpaceSwipe(prefs) == KeyboardActionListener.SwipeAction.TOUCHPAD_MODE)
+            Settings.PREF_TOUCHPAD_EDGE_SCROLL else null,
+        Settings.PREF_DELETE_SWIPE,
+        if (prefs.getBoolean(Settings.PREF_DELETE_SWIPE, Defaults.PREF_DELETE_SWIPE)) Settings.PREF_DELETE_SWIPE_WORDS else null,
+        "backspace_sticky",
+        Settings.PREF_SPACE_TO_CHANGE_LANG,
+        Settings.PREFS_LONG_PRESS_SYMBOLS_FOR_NUMPAD,
+        Settings.PREF_ENABLE_EMOJI_ALT_PHYSICAL_KEY,
+        Settings.PREF_SHOW_SETUP_WIZARD_ICON,
+        Settings.PREF_ABC_AFTER_SYMBOL_SPACE,
+        Settings.PREF_ABC_AFTER_NUMPAD_SPACE,
+        Settings.PREF_ABC_AFTER_EMOJI,
+        Settings.PREF_ABC_AFTER_CLIP,
+        Settings.PREF_CUSTOM_CURRENCY_KEY,
+        Settings.PREF_MORE_POPUP_KEYS,
+        Settings.PREF_TIMESTAMP_FORMAT,
+        if (KeyboardNetwork.enabled(ctx)) Settings.PREF_UPDATE_MODE else null,
+        if (KeyboardNetwork.enabled(ctx)) SettingsWithoutKey.UPDATE_SOURCE else null,
+        SettingsWithoutKey.BACKUP_RESTORE,
+        if (BuildConfig.DEBUG || prefs.getBoolean(DebugSettings.PREF_SHOW_DEBUG_SETTINGS, Defaults.PREF_SHOW_DEBUG_SETTINGS))
+            SettingsWithoutKey.DEBUG_SETTINGS else null,
+        R.string.settings_category_experimental,
+        Settings.PREF_EMOJI_MAX_SDK,
+        Settings.PREF_URL_DETECTION,
+        Settings.PREF_ENABLE_HARDWARE_KEYBOARD,
+        if (UserLibrary.allowsUserLibrary(BuildConfig.BUILD_TYPE)) SettingsWithoutKey.LOAD_GESTURE_LIB else null
+    )
+    SearchSettingsScreen(onClickBack = {}, title = stringResource(R.string.settings_screen_advanced), settings = emptyList()) {
+        SettingsPage {
+            SettingsSections(items) { item ->
+                if (item == "backspace_sticky")
+                    SwitchPreference(
+                        name = "Sticky Backspace",
+                        key = "backspace_sticky",
+                        description = "A quick re-tap right after Backspace stays Backspace, even on a neighbouring key",
+                        default = true,
+                    )
+                else settings.firstOrNull { it.key == item }?.Preference() ?: SettingsActivity.settingsContainer[item]?.Preference()
+            }
         }
     }
 }

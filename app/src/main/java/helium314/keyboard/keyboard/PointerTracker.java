@@ -725,6 +725,10 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             final boolean touchLearningEnabled) {
         pendingRecordWeight = OffsetModel.NOT_RECORDED_WEIGHT;
         pressedKey = null;
+        // D-361: a press of Backspace arms its sticky zone
+        if (key != null && key.getCode() == KeyCode.DELETE) {
+            TouchResolver.backspaceActivated();
+        }
         if (key == null || mKeyboard == null || !mKeyDetector.usesTouchModel()) {
             return;
         }
@@ -1388,6 +1392,10 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         mIsDetectingGesture = false;
         final int nextRepeatCount = repeatCount + 1;
         startKeyRepeatTimer(nextRepeatCount);
+        // D-361: each repeat of Backspace re-arms its sticky zone
+        if (code == KeyCode.DELETE) {
+            TouchResolver.backspaceActivated();
+        }
         callListenerOnPressAndCheckKeyboardLayoutChange(key, repeatCount);
         callListenerOnCodeInput(key, code, mKeyX, mKeyY, SystemClock.uptimeMillis(), true);
     }

@@ -5,11 +5,14 @@
 package helium314.keyboard.keyboard.touch
 
 import android.graphics.RectF
+import android.os.SystemClock
 import helium314.keyboard.keyboard.Key
 import helium314.keyboard.keyboard.Keyboard
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.common.Constants
+import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.settings.SettingsValues
+import kotlin.math.abs
 
 /**
  * The personal touch model of the main keyboard: resolves a tap to the key the user meant (T-03) and records
@@ -67,7 +70,25 @@ object TouchResolver {
         }
 
     // not ported: CalibrationActivity's typing pattern page (point 52: only its reset is taken)
-    // not ported: backspace sticky zone (platform: no sticky backspace setting exists in this app yet)
+    // https://raw.githubusercontent.com/m-froehlich/adaptkey/main/app/src/main/kotlin/de/froehlichmedia/adaptkey/keyboard/AdaptKeyboardView.kt#lastBackspaceActivationAtMs
+    // D-361: when Backspace was last pressed or repeated (PointerTracker.beginPress and onKeyRepeat).
+    @JvmStatic
+    var lastBackspaceActivationAtMs = 0L
+
+    /** PointerTracker's press and repeat of Backspace: lastBackspaceActivationAtMs = SystemClock.uptimeMillis(). */
+    @JvmStatic
+    fun backspaceActivated() {
+        lastBackspaceActivationAtMs = SystemClock.uptimeMillis()
+    }
+
+    // https://raw.githubusercontent.com/m-froehlich/adaptkey/main/app/src/main/kotlin/de/froehlichmedia/adaptkey/keyboard/AdaptKeyboardView.kt#backspaceStickyDelayMs
+    private const val BACKSPACE_STICKY_DELAY_MS = 400L
+
+    // https://raw.githubusercontent.com/m-froehlich/adaptkey/main/app/src/main/kotlin/de/froehlichmedia/adaptkey/keyboard/AdaptKeyboardView.kt#BACKSPACE_STICKY_ZONE_FRACTION
+    // D-361: how far the sticky zone reaches into an adjacent key's own near side.
+    private const val BACKSPACE_STICKY_ZONE_FRACTION = 0.45f
+
+    // not ported: extraSpaceAboveSpaceRowDp, extraSpaceBelowNumberRowDp in the tolerance (platform: HeliBoard's rows have no extra D-55 gaps, only the key's own gaps)
 
     /** A key whose code is a character (HeliBoard: from the space code up; below it are Enter and the function codes). */
     private fun isCharKey(key: Key): Boolean = key.code >= Constants.CODE_SPACE
@@ -294,9 +315,7 @@ object TouchResolver {
     fun resolveKey(keyboard: Keyboard, x: Int, y: Int, geometric: Key?): Key? {
         // A touch outside every key stays outside: null means "off the keyboard" to gestures and popups (platform).
         if (geometric == null) return null
-        val model = model ?: return geometric
-        // Under the model's warm-up (OffsetModel.resolve: geometry) our own hitbox loop answers, not a second geometry.
-        if (!usable(keyboard) || model.totalSamples < OffsetModel.DEFAULT_WARMUP_SAMPLES) return geometric
+        if (!usable(keyboard)) return geometric
         val live = liveFor(keyboard)
         if (live.entries.isEmpty()) {
             return geometric
@@ -306,7 +325,23 @@ object TouchResolver {
         if (spaceHit != null) {
             return spaceHit.key
         }
-        // not ported: backspace sticky zone (platform: no sticky backspace setting exists in this app yet)
+        // D-361: right after fast Backspace activity, a tap landing in the near portion of whichever key
+        // currently sits next to Backspace resolves to Backspace itself instead, checked before the offset
+        // model so it is not diluted by a neighbour's own learned drift.
+        if (Settings.getValues().mBackspaceSticky) {
+            val backspaceEntry = live.entries.firstOrNull { it.key.code == KeyCode.DELETE }
+            if (backspaceEntry != null && SystemClock.uptimeMillis() - lastBackspaceActivationAtMs <= BACKSPACE_STICKY_DELAY_MS) {
+                val stickyHit = live.entries.any { entry ->
+                    entry.key.code != KeyCode.DELETE && isWithinBackspaceStickyZone(backspaceEntry, entry.rect, x.toFloat(), y.toFloat())
+                }
+                if (stickyHit) {
+                    return backspaceEntry.key
+                }
+            }
+        }
+        val model = model ?: return geometric
+        // Under the model's warm-up (OffsetModel.resolve: geometry) our own hitbox loop answers, not a second geometry.
+        if (model.totalSamples < OffsetModel.DEFAULT_WARMUP_SAMPLES) return geometric
         val chosen = model.resolve(live.entries.mapNotNull { it.candidate }, x.toFloat(), y.toFloat())
         if (chosen != null) {
             val match = live.entries.firstOrNull { it.id == chosen.id }
@@ -315,6 +350,36 @@ object TouchResolver {
             }
         }
         return geometric
+    }
+
+    // https://raw.githubusercontent.com/m-froehlich/adaptkey/main/app/src/main/kotlin/de/froehlichmedia/adaptkey/keyboard/AdaptKeyboardView.kt#isWithinBackspaceStickyZone
+    // The sticky zone of one neighbour: its own near portion plus the gap all the way to Backspace's edge, so a tap
+    // landing in the gap itself is claimed too. The tolerance is the keyboard's own gap times 1.5 (gapPx there).
+    private fun isWithinBackspaceStickyZone(backspaceEntry: Entry, neighbor: RectF, x: Float, y: Float): Boolean {
+        val backspace = backspaceEntry.rect
+        val toleranceY = backspaceEntry.key.verticalGap * 1.5f
+        val toleranceX = backspaceEntry.key.horizontalGap * 1.5f
+        val overlapsHorizontally = neighbor.right > backspace.left && neighbor.left < backspace.right
+        val overlapsVertically = neighbor.bottom > backspace.top && neighbor.top < backspace.bottom
+        return when {
+            overlapsHorizontally && abs(neighbor.bottom - backspace.top) <= toleranceY -> {
+                val zoneTop = neighbor.bottom - neighbor.height() * BACKSPACE_STICKY_ZONE_FRACTION
+                x in neighbor.left..neighbor.right && y in zoneTop..backspace.top
+            }
+            overlapsHorizontally && abs(neighbor.top - backspace.bottom) <= toleranceY -> {
+                val zoneBottom = neighbor.top + neighbor.height() * BACKSPACE_STICKY_ZONE_FRACTION
+                x in neighbor.left..neighbor.right && y in backspace.bottom..zoneBottom
+            }
+            overlapsVertically && abs(neighbor.right - backspace.left) <= toleranceX -> {
+                val zoneLeft = neighbor.right - neighbor.width() * BACKSPACE_STICKY_ZONE_FRACTION
+                y in neighbor.top..neighbor.bottom && x in zoneLeft..backspace.left
+            }
+            overlapsVertically && abs(neighbor.left - backspace.right) <= toleranceX -> {
+                val zoneRight = neighbor.left + neighbor.width() * BACKSPACE_STICKY_ZONE_FRACTION
+                y in neighbor.top..neighbor.bottom && x in backspace.right..zoneRight
+            }
+            else -> false
+        }
     }
 
     /** Learning allowed: the preference on, not a password field, not incognito, not a no-learning field. */
