@@ -93,6 +93,7 @@ class KeyboardScreenshotTest : ScreenshotBase() {
     // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/test/java/helium314/keyboard/InputTest.kt#InputTest
     @After
     fun plainField() {
+        closeInputView()
         leaveClipboardPage()
         latinIME.prefs().edit(commit = true) { written.forEach { remove(it) } }
         written.clear()
@@ -104,6 +105,17 @@ class KeyboardScreenshotTest : ScreenshotBase() {
     // configuration change draws it again (SettingsScreenshotTest hung for an hour): the menus closed, the blur off and the
     // clipboard page left, as the switcher leaves it for the letters (KeyboardSwitcher's stopClipboardHistory calls)
     // https://raw.githubusercontent.com/LineageOS/android_frameworks_base/lineage-23.0/core/java/android/view/View.java#setRenderEffect
+    // Before it, LatinIME's own close path, so no later picture's redraw runs forever: dictation ended (the mic's pulsing stop),
+    // the strip's more-suggestions panel shut, the main keyboard view closing (held key, its timers, previews and panels)
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/main/java/helium314/keyboard/latin/LatinIME.java#onFinishInputViewInternal
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/main/java/helium314/keyboard/latin/suggestions/SuggestionStripView.kt#dismissMoreSuggestionsPanel
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/main/java/helium314/keyboard/keyboard/MainKeyboardView.java#closing
+    private fun closeInputView() {
+        latinIME.setDictating(false)
+        inputView?.findViewById<SuggestionStripView>(R.id.suggestion_strip_view)?.dismissMoreSuggestionsPanel()
+        keyboardSwitcher.mainKeyboardView?.closing()
+    }
+
     private fun leaveClipboardPage() {
         val root = inputView as? ViewGroup ?: return
         root.allViews.filterIsInstance<ClipPopup>().toList().forEach { it.close() }

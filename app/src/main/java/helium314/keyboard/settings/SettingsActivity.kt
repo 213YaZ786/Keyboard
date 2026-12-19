@@ -16,10 +16,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.geometry.Offset
+import helium314.keyboard.latin.ui.component.StartRevealOverlay
+import helium314.keyboard.latin.ui.component.StartRevealState
+import helium314.keyboard.latin.ui.component.startRevealHole
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -117,18 +123,43 @@ open class SettingsActivity :ComponentActivity(), SharedPreferences.OnSharedPref
                                 || !UncachedInputMethodManagerUtils.isThisImeEnabled(this@SettingsActivity, imm)
                     ) }
                     var showGuide by rememberSaveable { mutableStateOf(false) }
+                    // The guide stays drawn while the app opens from the Start button outward. Not saved: a turn of the
+                    // screen ends it. Ported from DialerApp's startReveal, revealing and closeWelcome of
+                    // https://raw.githubusercontent.com/213YaZ786/Dialer/main/app/src/main/java/com/yaz/dialer/navigation/DialerApp.kt#DialerApp
+                    // not ported: welcomeSeen (platform: first run read from Android)
+                    // not ported: predictive back progress (platform: predictive back stays off)
+                    val startReveal = remember { StartRevealState() }
+                    var revealing by remember { mutableStateOf(false) }
+                    var revealReopened by remember { mutableStateOf(false) }
+                    LaunchedEffect(revealing) {
+                        if (revealing) startReveal.startRipple { revealing = false }
+                    }
+                    // [origin] is the Start button's centre, Unspecified when the guide closes any other way.
+                    fun closeGuide(origin: Offset = Offset.Unspecified) {
+                        revealReopened = showGuide
+                        showWelcomeWizard = false
+                        showGuide = false
+                        if (origin != Offset.Unspecified) {
+                            startReveal.origin = origin
+                            startReveal.currentPlayTime = 0f
+                            revealing = true
+                        }
+                    }
                     if (spellchecker)
                         SpellCheckerSettingsScreen(onClickBack = { this@SettingsActivity.finish() })
                     else {
                         CompositionLocalProvider(LocalOpenGuide provides { showGuide = true }) {
                             SettingsNavHost(onClickBack = { this@SettingsActivity.finish() })
                         }
-                        if (showWelcomeWizard) {
-                            // Start closes the guide to the settings
-                            WelcomeWizard(reopened = false, close = { showWelcomeWizard = false })
-                        } else if (showGuide) {
-                            // About's "Guide" (as Dialer's, which resets welcomeSeen): the same tiles on demand, Done back to the settings.
-                            WelcomeWizard(reopened = true, close = { showGuide = false })
+                        if (showWelcomeWizard || showGuide || revealing) {
+                            // One call site, as DialerApp's `if (showWelcome || revealing)`: the guide (first run, or About's
+                            // "Guide" on demand) stays the same composition while the reveal runs, a hole opening in its
+                            // frame where Start was tapped.
+                            WelcomeWizard(
+                                reopened = if (revealing) revealReopened else showGuide,
+                                close = { closeGuide(it) },
+                                modifier = if (revealing) Modifier.startRevealHole(startReveal) else Modifier
+                            )
                         } else if (crashReports.isNotEmpty()) {
                             val ctx = LocalContext.current
                             ConfirmationDialog(
@@ -148,6 +179,8 @@ open class SettingsActivity :ComponentActivity(), SharedPreferences.OnSharedPref
                         } else if (JniUtils.sHaveGestureLib && System.currentTimeMillis() < END_DATE_EPOCH_MILLIS + TWO_WEEKS_IN_MILLIS) {
                             GestureDataGatheringSettings.GestureDataPromotionReminderDialog()
                         }
+                        // The sparkle ripple over the guide and the app, gone with the reveal.
+                        if (revealing) StartRevealOverlay(startReveal)
                     }
                     if (!spellchecker) UpdateCheck() // Keyboard: the update kit, when the settings open and the Network switch is on
                     if (dictUri != null) {

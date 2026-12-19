@@ -2,6 +2,8 @@
 package helium314.keyboard.screenshot
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -264,10 +266,12 @@ class SettingsScreenshotTest : ScreenshotBase() {
                     SetupTile(id = "enable", name = "Turn on", title = "Turn on", icon = AppIcons.Keyboard, state = "On",
                         summary = "", done = true, required = true, onClick = {}),
                     SetupTile(id = "select", name = "Use Keyboard", title = "Use Keyboard", icon = AppIcons.CheckCircle,
-                        state = "Chosen", summary = "", done = true, required = true, onClick = {})
+                        state = "Chosen", summary = "", done = true, required = true, onClick = {}),
+                    SetupTile(id = "leftHanded", name = "Left-handed", title = "Left-handed", icon = AppIcons.FrontHand,
+                        state = "Off", summary = "", done = true, required = false, onClick = {})
                 ),
                 reopened = true,
-                onStart = {}
+                onStart = { _: Offset -> }
             )
         }
     }
@@ -367,3 +371,4 @@ private fun DraftSettingsTiles() {
         }
     }
 }
+

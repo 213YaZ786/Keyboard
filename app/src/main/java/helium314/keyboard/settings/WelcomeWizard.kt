@@ -5,8 +5,11 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,24 +37,27 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import helium314.keyboard.latin.R
+import androidx.core.content.edit
 import helium314.keyboard.latin.SystemBroadcastReceiver
-import helium314.keyboard.latin.ui.component.BoldButton
+import helium314.keyboard.latin.settings.Defaults
+import helium314.keyboard.latin.settings.Settings as KeyboardSettings
 import helium314.keyboard.latin.ui.component.LoadingMark
+import helium314.keyboard.latin.ui.component.PageGutter
 import helium314.keyboard.latin.ui.component.SetupTile
 import helium314.keyboard.latin.ui.component.SetupTileGrid
-import helium314.keyboard.latin.ui.component.leftText
+import helium314.keyboard.latin.ui.component.StartCookie
+import helium314.keyboard.latin.ui.component.getCurrentAuto
 import helium314.keyboard.latin.ui.component.requiredDone
-import helium314.keyboard.latin.ui.component.requiredLeft
+import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.latin.ui.glass.LocalGlass
 import helium314.keyboard.latin.ui.glass.glassGround
 import helium314.keyboard.latin.ui.icon.AppIcons
@@ -67,7 +73,7 @@ import kotlinx.coroutines.withContext
 // keyboard, both required; everything else takes the best default (languages are the system's) and is asked nowhere.
 // The three functions below are ported under our names: rememberSetupTiles is rememberKeyboardSetupTiles, WelcomeScreen
 // and SetupScreen are WelcomeWizard.
-// not ported: rememberSetupTiles (as such: ported as rememberKeyboardSetupTiles, with two tiles)
+// not ported: rememberSetupTiles (as such: ported as rememberKeyboardSetupTiles, with three tiles)
 // not ported: WelcomeScreen (as such: ported as WelcomeWizard)
 // not ported: SetupScreen (as such: ported as WelcomeWizard, the rest in its comment)
 
@@ -88,6 +94,8 @@ fun rememberKeyboardSetupTiles(): List<SetupTile> {
     val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
     var enabled by remember { mutableStateOf(UncachedInputMethodManagerUtils.isThisImeEnabled(context, imm)) }
     var selected by remember { mutableStateOf(UncachedInputMethodManagerUtils.isThisImeCurrent(context, imm)) }
+    val prefs = context.prefs()
+    var leftHanded by remember { mutableStateOf(prefs.getBoolean(KeyboardSettings.PREF_LEFT_HANDED, Defaults.PREF_LEFT_HANDED)) }
     // only while the screen is in front: nothing runs when the user is away in Android's settings
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
@@ -95,6 +103,7 @@ fun rememberKeyboardSetupTiles(): List<SetupTile> {
             while (true) {
                 enabled = withContext(Dispatchers.IO) { UncachedInputMethodManagerUtils.isThisImeEnabled(context, imm) }
                 selected = withContext(Dispatchers.IO) { UncachedInputMethodManagerUtils.isThisImeCurrent(context, imm) }
+                leftHanded = prefs.getBoolean(KeyboardSettings.PREF_LEFT_HANDED, Defaults.PREF_LEFT_HANDED)
                 delay(500)
             }
         }
@@ -104,7 +113,7 @@ fun rememberKeyboardSetupTiles(): List<SetupTile> {
         SetupTile(
             id = "enable", name = "Turn on", title = "Turn on", icon = AppIcons.Keyboard,
             state = if (enabled) "On" else "Off",
-            summary = "Android lets a keyboard type only once you turn it on. Tap to open Android's keyboard list.",
+            summary = "Android's keyboard list",
             done = enabled, required = true,
             onClick = {
                 context.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS).addCategory(Intent.CATEGORY_DEFAULT))
@@ -113,9 +122,26 @@ fun rememberKeyboardSetupTiles(): List<SetupTile> {
         SetupTile(
             id = "select", name = "Use Keyboard", title = "Use Keyboard", icon = AppIcons.CheckCircle,
             state = if (selected) "Chosen" else "Not chosen",
-            summary = "Choose Keyboard as the keyboard you type with. Tap to open Android's keyboard picker.",
+            summary = "The keyboard you type with",
             done = selected, required = true,
             onClick = { imm.showInputMethodPicker() }
+        ),
+        // The one-handed side as one more step of the list, shown with the others: Settings' Left-handed tile writes
+        // the same preference (MainSettingsScreen's left_handed), never waited for.
+        // A preference, never a step left: done either way, its state line On or Off, as Frontr's Save media and
+        // Refresh at launch tiles (done = true, required = false).
+        // https://raw.githubusercontent.com/213YaZ786/Dialer/main/app/src/main/java/com/yaz/dialer/feature/main/WelcomeScreen.kt#rememberSetupTiles
+        // not ported: SetupScreen's own steps, layout and step order (the tiles are the three here), OneHandedMode.OFF
+        // (the setting has two sides)
+        SetupTile(
+            id = "leftHanded", name = "Left-handed", title = "Left-handed", icon = AppIcons.FrontHand,
+            state = if (leftHanded) "On" else "Off",
+            summary = "Buttons on the left",
+            done = true, required = false,
+            onClick = {
+                leftHanded = !leftHanded
+                prefs.edit { putBoolean(KeyboardSettings.PREF_LEFT_HANDED, leftHanded) }
+            }
         )
     )
 }
@@ -133,7 +159,7 @@ fun rememberKeyboardSetupTiles(): List<SetupTile> {
  * Welcome, NotificationPermission and FinishUp steps.
  */
 @Composable
-fun WelcomeWizard(reopened: Boolean, close: () -> Unit) {
+fun WelcomeWizard(reopened: Boolean, close: (Offset) -> Unit, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     val steps = rememberKeyboardSetupTiles()
     // both required tiles done = enabled and selected: the launcher icon goes (SystemBroadcastReceiver.hideAppIconOnceSetUp),
@@ -144,7 +170,7 @@ fun WelcomeWizard(reopened: Boolean, close: () -> Unit) {
     }
 
     // The kit's tiles open no pane of text: a long press does what the tap does.
-    WelcomeFrame { WelcomeContent(steps, reopened, close) }
+    WelcomeFrame(modifier) { WelcomeContent(steps, reopened) { origin -> guideStart(steps, origin, close) } }
 }
 
 /**
@@ -154,9 +180,9 @@ fun WelcomeWizard(reopened: Boolean, close: () -> Unit) {
  * https://github.com/florisboard/florisboard/blob/main/app/src/main/kotlin/dev/patrickgold/florisboard/app/setup/SetupScreen.kt#SetupScreen
  */
 @Composable
-internal fun WelcomeFrame(content: @Composable () -> Unit) {
+internal fun WelcomeFrame(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Surface(
-        modifier = Modifier.fillMaxSize().glassGround(LocalGlass.current, MaterialTheme.colorScheme.background),
+        modifier = modifier.fillMaxSize().glassGround(LocalGlass.current, MaterialTheme.colorScheme.background),
         color = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onBackground
     ) {
@@ -167,57 +193,61 @@ internal fun WelcomeFrame(content: @Composable () -> Unit) {
 }
 
 /**
- * What the guide draws from the tiles it is given: header, steps, footer with the one button, as Language splits it
- * from WelcomeScreen. The title is "Welcome to Keyboard" (setup_welcome_title with the app's name), in the accent.
+ * What the guide draws from the tiles it is given: the mark, one line, the tiles, the round Start (Done when
+ * [reopened] from Settings); no title, no "N left", no "Still needed".
  * Ported from WelcomeContent of
- * https://github.com/213YaZ786/Language/blob/main/app/src/main/java/com/yaz/language/feature/welcome/WelcomeScreen.kt#WelcomeContent
- * The icon at the top is Keyboard's LoadingMark, the keycap pressed and let go (running; the user, 2026-11-07).
+ * https://raw.githubusercontent.com/213YaZ786/Dialer/main/app/src/main/java/com/yaz/dialer/feature/main/WelcomeScreen.kt#WelcomeContent
+ * The mark is Keyboard's LoadingMark, the keycap pressed and let go (running; the user, 2026-11-07).
+ * not ported: onExplain (a tile's long press does its tap)
  */
 @Composable
-internal fun WelcomeContent(tiles: List<SetupTile>, reopened: Boolean, onStart: () -> Unit) {
+internal fun WelcomeContent(tiles: List<SetupTile>, reopened: Boolean, onStart: (Offset) -> Unit) {
     val steps = tiles
-    val appName = stringResource(LocalContext.current.applicationInfo.labelRes)
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-    ) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val screen = maxHeight
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 8.dp)
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
         ) {
-            Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
-            Spacer(Modifier.height(40.dp))
-            LoadingMark(size = 72.dp)
-            Spacer(Modifier.height(20.dp))
-            // Every title in the accent (the user, 2026-10-31), as Modules' SettingsSectionTitle.
-            Text(
-                stringResource(R.string.setup_welcome_title, appName),
-                style = MaterialTheme.typography.displaySmall,
-                color = MaterialTheme.colorScheme.primary,
-                textAlign = TextAlign.Center
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(steps.leftText(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(24.dp))
-            SetupTileGrid(steps)
-
-            Spacer(Modifier.height(32.dp))
-            val ready = steps.requiredDone()
-            BoldButton(filled = true, enabled = ready, onClick = onStart) { Text(if (reopened) "Done" else "Start") }
-            if (!ready) {
-                Spacer(Modifier.height(12.dp))
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+                modifier = Modifier
+                    .widthIn(max = 720.dp).fillMaxWidth().heightIn(min = screen)
+                    .windowInsetsPadding(WindowInsets.statusBars).padding(horizontal = 8.dp)
+            ) {
+                LoadingMark(size = 160.dp)
+                Spacer(Modifier.height(16.dp))
                 Text(
-                    "Still needed: " + steps.requiredLeft().joinToString(", ") { it.name },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    "Type, swipe and dictate",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 16.dp)
+                    modifier = Modifier.padding(horizontal = PageGutter)
                 )
+                Spacer(Modifier.height(24.dp))
+                SetupTileGrid(steps)
+                Spacer(Modifier.height(40.dp))
+                StartCookie(description = if (reopened) "Done" else "Start", onClick = onStart)
+                Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
             }
-            Spacer(Modifier.height(24.dp))
-            Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
         }
     }
+}
+
+/**
+ * Start's tap, as SetupScreen's steps: while a step is not done, its button does the current one (setCurrentAuto
+ * picks the first step not done, StepButton runs it: EnableIme, then SelectIme); FinishUp, once none is left, closes
+ * the guide from the Start button's centre.
+ * https://raw.githubusercontent.com/florisboard/florisboard/v0.5.2/app/src/main/kotlin/dev/patrickgold/florisboard/app/setup/SetupScreen.kt#steps
+ * not ported: content (in app/src/main/java/helium314/keyboard/settings/WelcomeWizard.kt#WelcomeContent)
+ * not ported: footer (point 42)
+ * not ported: PreferenceUiScope (platform: Floris preference model absent)
+ * not ported: SetupScreen (in app/src/main/java/helium314/keyboard/settings/WelcomeWizard.kt#WelcomeWizard)
+ */
+internal fun guideStart(steps: List<SetupTile>, origin: Offset, finishUp: (Offset) -> Unit) {
+    val stepState = steps.getCurrentAuto()
+    if (stepState != null && !steps.requiredDone()) stepState.onClick() else finishUp(origin)
 }
 
 @Preview
