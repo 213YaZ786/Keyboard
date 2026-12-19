@@ -42,7 +42,7 @@ public class UserBinaryDictionary extends ExpandableBinaryDictionary {
             Words.SHORTCUT,
             Words.FREQUENCY,
     };
-    private static final String NAME = "userunigram";
+    public static final String NAME = "userunigram";
 
     private ContentObserver mObserver;
     final private boolean mAlsoUseMoreRestrictiveLocales;

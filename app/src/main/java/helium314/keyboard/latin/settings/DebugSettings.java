@@ -14,7 +14,8 @@ public final class DebugSettings {
     public static final String PREF_FORCE_NON_DISTINCT_MULTITOUCH = "force_non_distinct_multitouch";
     public static final String PREF_SLIDING_KEY_INPUT_PREVIEW = "sliding_key_input_preview";
     public static final String PREF_SHOW_DEBUG_SETTINGS = "show_debug_settings";
-    public static final String PREF_KEY_DUMP_DICT_PREFIX = "dump_dictionaries";
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/f631650d7b12072ca9a9331e4d5c1e6b17155a67/app/src/main/java/helium314/keyboard/latin/settings/DebugSettings.java
+    public static final String PREF_EXPORT_DICTIONARY = "export_dictionary";
 
     public static final String PREF_SHOW_SUGGESTION_INFOS = "show_suggestion_infos";
     private DebugSettings() {

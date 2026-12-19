@@ -97,6 +97,17 @@ import helium314.keyboard.latin.utils.KeyboardInfo
 import helium314.keyboard.latin.utils.PointerData
 import helium314.keyboard.latin.utils.Suggestion
 import org.junit.Before
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.edit
+import helium314.keyboard.keyboard.KeyboardSwitcher
+import helium314.keyboard.latin.BuildConfig
+import helium314.keyboard.latin.settings.DebugSettings
+import helium314.keyboard.latin.utils.prefs
+import helium314.keyboard.settings.Setting
+import helium314.keyboard.settings.SettingsPage
+import helium314.keyboard.settings.SettingsSections
+import helium314.keyboard.settings.preferences.Preference
+import helium314.keyboard.settings.preferences.SwitchPreference
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -261,6 +272,10 @@ class SettingsScreenshotTest : ScreenshotBase() {
     @Test
     fun debug() = captureMultiDevice("settings_debug") { DebugScreen {} }
 
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/f631650d7b12072ca9a9331e4d5c1e6b17155a67/app/src/main/java/helium314/keyboard/settings/screens/DebugScreen.kt#DebugScreen
+    @Test
+    fun draftDebugExport() = captureMultiDevice("settings_debug_export_draft") { DraftDebugExport() }
+
     @Test
     fun appearance() = captureMultiDevice("settings_appearance") { AppearanceScreen {} }
 
@@ -311,6 +326,60 @@ class SettingsScreenshotTest : ScreenshotBase() {
                 reopened = true,
                 onStart = { _: Offset -> }
             )
+        }
+    }
+}
+
+// Point 56: DebugScreen as it is after upstream's f631650, "Dump dictionary" and its per-dictionary rows replaced by one
+// row "Export dictionary" where PREF_EXPORT_DICTIONARY sits in the item list:
+// https://raw.githubusercontent.com/HeliBorg/HeliBoard/f631650d7b12072ca9a9331e4d5c1e6b17155a67/app/src/main/java/helium314/keyboard/settings/screens/DebugScreen.kt#DebugScreen
+// Our page, sections of one SettingsPage:
+// https://raw.githubusercontent.com/213YaZ786/Keyboard/main/app/src/main/java/helium314/keyboard/settings/screens/DebugScreen.kt#DebugScreen
+// createDebugSettings is private to DebugScreen.kt: its rows are mirrored here with the same keys and string resources.
+// not ported: the restart on back (needsRestart) (point 56, the draft shows the page only), the file picker and
+// dictionary dialog of the export (point 56, the row only).
+@Composable
+private fun DraftDebugExport() {
+    val ctx = LocalContext.current
+    val settings = listOf(
+        Setting(ctx, DebugSettings.PREF_SHOW_DEBUG_SETTINGS, R.string.prefs_show_debug_settings) { setting ->
+            val prefs = LocalContext.current.prefs()
+            SwitchPreference(setting, false)
+            { if (!it) prefs.edit { putBoolean(DebugSettings.PREF_DEBUG_MODE, false) } }
+        },
+        Setting(ctx, DebugSettings.PREF_DEBUG_MODE, R.string.prefs_debug_mode) { setting ->
+            val prefs = LocalContext.current.prefs()
+            SwitchPreference(
+                name = setting.title,
+                key = setting.key,
+                description = stringResource(R.string.version_text, BuildConfig.VERSION_NAME),
+                default = Defaults.PREF_DEBUG_MODE,
+            ) {
+                if (!it) prefs.edit { putBoolean(DebugSettings.PREF_SHOW_SUGGESTION_INFOS, false) }
+            }
+        },
+        Setting(ctx, DebugSettings.PREF_SHOW_SUGGESTION_INFOS, R.string.prefs_show_suggestion_infos) {
+            SwitchPreference(it, Defaults.PREF_SHOW_SUGGESTION_INFOS) { KeyboardSwitcher.getInstance().setThemeNeedsReload() }
+        },
+        Setting(ctx, DebugSettings.PREF_FORCE_NON_DISTINCT_MULTITOUCH, R.string.prefs_force_non_distinct_multitouch) {
+            SwitchPreference(it, Defaults.PREF_FORCE_NON_DISTINCT_MULTITOUCH)
+        },
+        Setting(ctx, DebugSettings.PREF_SLIDING_KEY_INPUT_PREVIEW, R.string.sliding_key_input_preview, R.string.sliding_key_input_preview_summary) { def ->
+            SwitchPreference(def, Defaults.PREF_SLIDING_KEY_INPUT_PREVIEW)
+        },
+        Setting(ctx, DebugSettings.PREF_EXPORT_DICTIONARY, R.string.prefs_export_dynamic_dicts) { setting -> Preference(setting.title, {}) },
+    )
+    val items = listOfNotNull(
+        if (!BuildConfig.DEBUG) DebugSettings.PREF_SHOW_DEBUG_SETTINGS else null,
+        DebugSettings.PREF_DEBUG_MODE,
+        DebugSettings.PREF_SHOW_SUGGESTION_INFOS,
+        DebugSettings.PREF_FORCE_NON_DISTINCT_MULTITOUCH,
+        DebugSettings.PREF_SLIDING_KEY_INPUT_PREVIEW,
+        DebugSettings.PREF_EXPORT_DICTIONARY,
+    )
+    SearchSettingsScreen(onClickBack = {}, title = stringResource(R.string.debug_settings_title), settings = emptyList()) {
+        SettingsPage {
+            SettingsSections(items) { item -> settings.first { it.key == item }.Preference() }
         }
     }
 }

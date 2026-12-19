@@ -22,8 +22,6 @@ import android.os.Bundle;
 import android.os.Debug;
 import android.os.Message;
 import android.os.Process;
-import android.util.PrintWriterPrinter;
-import android.util.Printer;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.Window;
@@ -104,8 +102,6 @@ import helium314.keyboard.latin.utils.ToolbarMode;
 import helium314.keyboard.settings.SettingsActivity2;
 import kotlin.Unit;
 
-import java.io.FileDescriptor;
-import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -179,9 +175,6 @@ public class LatinIME extends InputMethodService implements
             helium314.keyboard.latin.dictation.Recognizers.INSTANCE.packagesChanged();
         }
     };
-
-    private final BroadcastReceiver mDictionaryDumpBroadcastReceiver =
-            new DictionaryDumpBroadcastReceiver(this);
 
     FoldableUtils.FoldableObserver foldableObserver;
 
@@ -655,10 +648,6 @@ public class LatinIME extends InputMethodService implements
         // RECEIVER_EXPORTED is necessary because apparently Android 15 (and others?) don't recognize if the sender and receiver are the same app, see https://github.com/HeliBorg/HeliBoard/pull/1756
         ContextCompat.registerReceiver(this, mDictionaryPackInstallReceiver, newDictFilter, ContextCompat.RECEIVER_EXPORTED);
 
-        final IntentFilter dictDumpFilter = new IntentFilter();
-        dictDumpFilter.addAction(DictionaryDumpBroadcastReceiver.DICTIONARY_DUMP_INTENT_ACTION);
-        ContextCompat.registerReceiver(this, mDictionaryDumpBroadcastReceiver, dictDumpFilter, ContextCompat.RECEIVER_NOT_EXPORTED);
-
         final IntentFilter restartAfterUnlockFilter = new IntentFilter();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N)
             restartAfterUnlockFilter.addAction(Intent.ACTION_USER_UNLOCKED);
@@ -796,7 +785,6 @@ public class LatinIME extends InputMethodService implements
         unregisterReceiver(mRingerModeChangeReceiver);
         unregisterReceiver(mDictionaryPackInstallReceiver);
         unregisterReceiver(mRecognizersChangeReceiver);
-        unregisterReceiver(mDictionaryDumpBroadcastReceiver);
         unregisterReceiver(mRestartAfterDeviceUnlockReceiver);
         unregisterReceiver(mEmojiSearchReceiver);
         mStatsUtilsManager.onDestroy(this /* context */);
@@ -2050,36 +2038,6 @@ public class LatinIME extends InputMethodService implements
 
     private int getTranslateActivityHeight() {
         return TranslateActivity.Companion.decodePrivateImeOptions(getCurrentInputEditorInfo()).height();
-    }
-
-    public void dumpDictionaryForDebug(final String dictName) {
-        if (!mDictionaryFacilitator.isActive()) {
-            resetDictionaryFacilitatorIfNecessary();
-        }
-        mDictionaryFacilitator.dumpDictionaryForDebug(dictName);
-    }
-
-    public void debugDumpStateAndCrashWithException(final String context) {
-        final SettingsValues settingsValues = mSettings.getCurrent();
-        String s = settingsValues.toString() + "\nAttributes : " + settingsValues.mInputAttributes +
-                "\nContext : " + context;
-        throw new RuntimeException(s);
-    }
-
-    @Override
-    protected void dump(final FileDescriptor fd, final PrintWriter fout, final String[] args) {
-        super.dump(fd, fout, args);
-
-        Printer p = new PrintWriterPrinter(fout);
-        p.println("LatinIME state :");
-        p.println("  VersionCode = " + BuildConfig.VERSION_CODE);
-        p.println("  VersionName = " + BuildConfig.VERSION_NAME);
-        Keyboard keyboard = mKeyboardSwitcher.getKeyboard();
-        KeyboardMode keyboardMode = keyboard != null ? keyboard.mId.getMode() : null;
-        p.println("  Keyboard mode = " + keyboardMode);
-        SettingsValues settingsValues = mSettings.getCurrent();
-        p.println(settingsValues.dump());
-        p.println(mDictionaryFacilitator.dump(this));
     }
 
     // slightly modified from Simple Keyboard: https://github.com/rkkr/simple-keyboard/blob/master/app/src/main/java/rkr/simplekeyboard/inputmethod/latin/LatinIME.java
