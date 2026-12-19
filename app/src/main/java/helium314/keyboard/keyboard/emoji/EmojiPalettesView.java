@@ -23,6 +23,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.VisibleForTesting;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewpager2.widget.ViewPager2;
@@ -72,6 +73,41 @@ import static helium314.keyboard.latin.common.Constants.NOT_A_COORDINATE;
  */
 public final class EmojiPalettesView extends LinearLayout
         implements View.OnClickListener, EmojiViewCallback {
+    // https://raw.githubusercontent.com/LineageOS/android_packages_inputmethods_LatinIME/lineage-24.2/java/src/com/android/inputmethod/keyboard/emoji/EmojiPalettesView.java#onPageScrolled
+    // LatinIME's onPageScrolled choice of the offset the indicator takes while the finger moves from the
+    // current category: a later category the offset, an earlier one offset - 1, the same category at rest
+    // nothing (null: updateState draws our vertical scroll).
+    // not ported: onpagescrolled (in EmojiPalettesView.java#onPageScrolled)
+    // not ported: mEmojiPalettesAdapter.onPageScrolled (platform: our adapter keeps no per page state)
+    // not ported: addtab (in EmojiPalettesView.java#addTab)
+    // not ported: currentcategoryid (platform: a local name, ours reads the category ordinal)
+    // not ported: dispatchtouchevent (platform: our pager takes its touches itself)
+    // not ported: hardwareaccelerateddrawingenabled (platform: always true since API 14)
+    // not ported: keyboardactionlistener (in EmojiPalettesView.java#setKeyboardActionListener)
+    // not ported: onclick (in EmojiPalettesView.java#onClick)
+    // not ported: onfinishinflate (platform: ours starts palettes from startEmojiPalettes)
+    // not ported: onmeasure (in EmojiPalettesView.java#onMeasure)
+    // not ported: onpagescrollstatechanged (platform: ignored by LatinIME too, no action)
+    // not ported: onpageselected (in EmojiPalettesView.java#onPageSelected)
+    // not ported: onpresskey (in EmojiPalettesView.java#onPressKey)
+    // not ported: onreleasekey (in EmojiPalettesView.java#onReleaseKey)
+    // not ported: ontabchanged (platform: ours has no TabHost, tabs are views clicked in onClick)
+    // not ported: ontouch (platform: ours has no touch listener on the delete key here)
+    // not ported: ontouchcanceled (platform: ours has no touch listener on the delete key)
+    // not ported: setupalphabetkey (in EmojiPalettesView.java#setupBottomRowKeyboard)
+    // not ported: startemojipalettes (in EmojiPalettesView.java#startEmojiPalettes)
+    // not ported: stopemojipalettes (in EmojiPalettesView.java#stopEmojiPalettes)
+    // not ported: updateemojicategorypageidview (in EmojiPalettesView.java#updateEmojiCategoryPageIdView)
+    @VisibleForTesting
+    static float[] indicatorOffset(int newCategoryId, int currentCategoryId, float positionOffset) {
+        if (newCategoryId == currentCategoryId) {
+            return positionOffset > 0f ? new float[] { positionOffset } : null;
+        } else if (newCategoryId > currentCategoryId) {
+            return new float[] { positionOffset };
+        }
+        return new float[] { positionOffset - 1 };
+    }
+
     private static final class PagerViewHolder extends RecyclerView.ViewHolder {
         private long mCategoryId;
 
@@ -96,8 +132,42 @@ public final class EmojiPalettesView extends LinearLayout
                         updateState(recyclerView, categoryId);
                     }
                 }
+
+                // https://raw.githubusercontent.com/LineageOS/android_packages_inputmethods_LatinIME/lineage-24.2/java/src/com/android/inputmethod/keyboard/emoji/EmojiPalettesView.java#onPageScrolled
+                // not ported: mEmojiPalettesAdapter.onPageScrolled (platform: our adapter keeps no per page state)
+                // not ported: addtab (in EmojiPalettesView.java#addTab)
+                // not ported: currentcategoryid (platform: a local name, ours reads the category ordinal)
+                // not ported: dispatchtouchevent (platform: our pager takes its touches itself)
+                // not ported: hardwareaccelerateddrawingenabled (platform: always true since API 14)
+                // not ported: keyboardactionlistener (in EmojiPalettesView.java#setKeyboardActionListener)
+                // not ported: onclick (in EmojiPalettesView.java#onClick)
+                // not ported: onfinishinflate (platform: ours starts palettes from startEmojiPalettes)
+                // not ported: onmeasure (in EmojiPalettesView.java#onMeasure)
+                // not ported: onpagescrollstatechanged (platform: ignored by LatinIME too, no action)
+                // not ported: onpageselected (in EmojiPalettesView.java#onPageSelected)
+                // not ported: onpresskey (in EmojiPalettesView.java#onPressKey)
+                // not ported: onreleasekey (in EmojiPalettesView.java#onReleaseKey)
+                // not ported: ontabchanged (platform: ours has no TabHost, tabs are views clicked in onClick)
+                // not ported: ontouch (platform: ours has no touch listener on the delete key here)
+                // not ported: ontouchcanceled (platform: ours has no touch listener on the delete key)
+                // not ported: setupalphabetkey (in EmojiPalettesView.java#setupBottomRowKeyboard)
+                // not ported: startemojipalettes (in EmojiPalettesView.java#startEmojiPalettes)
+                // not ported: stopemojipalettes (in EmojiPalettesView.java#stopEmojiPalettes)
+                // not ported: updateemojicategorypageidview (in EmojiPalettesView.java#updateEmojiCategoryPageIdView)
+                @Override
+                public void onPageScrolled(int position, float positionOffset, int positionOffsetPixels) {
+                    final int newCategoryId = (int) getItemId(position);
+                    final int currentCategoryId = mEmojiCategory.getCurrentCategory().ordinal();
+                    final int currentCategorySize = mEmojiCategory.getCurrentCategoryPageCount();
+                    final int currentCategoryPageId = mEmojiCategory.getCurrentCategoryPageId();
+                    final float[] offset = indicatorOffset(newCategoryId, currentCategoryId, positionOffset);
+                    if (offset == null) return;
+                    mEmojiCategoryPageIndicatorView.setCategoryPageId(
+                            currentCategorySize, currentCategoryPageId, offset[0]);
+                }
             });
         }
+
 
         @Override
         public void onAttachedToRecyclerView(@NonNull RecyclerView recyclerView) {

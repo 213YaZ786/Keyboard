@@ -38,8 +38,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import kotlinx.coroutines.flow.drop
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -259,17 +262,22 @@ class TranslateActivity : ComponentActivity() {
             Translator.catalogue.filter { it !in shownCodes }
                 .sortedWith(compareBy(Collator.getInstance(uiLocale)) { languageName(it, uiLocale) })
         }
-        var text by remember { mutableStateOf(TextFieldValue()) }
+        // The field's text has one owner, the TextFieldState
+        // https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/foundation/foundation/src/commonMain/kotlin/androidx/compose/foundation/text/input/TextFieldState.kt#TextFieldState
+        val textState = rememberTextFieldState()
+        val text = textState.text.toString()
         var answer by remember { mutableStateOf<Answer?>(null) }
         var wantInsert by remember { mutableStateOf(false) }
+        // a typed change cancels a waiting Insert, as the old onValueChange did
+        LaunchedEffect(textState) { snapshotFlow { textState.text.toString() }.drop(1).collect { wantInsert = false } }
 
-        val request = Request(text.text.trim(), target)
+        val request = Request(text.trim(), target)
         val shown = answer?.takeIf { it.request == request }?.result // null while Translator works
         val ready = (shown as? TranslationResult.Ok)?.text
 
         // Translator's TranslatorViewModel flow: distinctUntilChanged then mapLatest
         LaunchedEffect(Unit) {
-            snapshotFlow { Request(text.text.trim(), target) }
+            snapshotFlow { Request(textState.text.toString().trim(), target) }
                 .distinctUntilChanged()
                 .debounce(DEBOUNCE_MS)
                 .mapLatest { Answer(it, if (it.text.isEmpty()) null else translateWithFallback(it)) }
@@ -320,28 +328,25 @@ class TranslateActivity : ComponentActivity() {
                     val fieldZone: @Composable (Modifier) -> Unit = { modifier ->
                         ZoneSurface(shape = MaterialTheme.shapes.large, modifier = modifier) {
                             Box(Modifier.padding(horizontal = 16.dp, vertical = if (compact) 8.dp else 12.dp)) {
-                                if (text.text.isEmpty())
+                                if (text.isEmpty())
                                     Text(stringResource(R.string.translate_hint), color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
+                                // https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/foundation/foundation/src/commonMain/kotlin/androidx/compose/foundation/text/BasicTextField.kt#BasicTextField
                                 BasicTextField(
-                                    value = text,
-                                    onValueChange = {
-                                        text = it
-                                        wantInsert = false
-                                    },
+                                    state = textState,
                                     modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
                                     textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface, textDirection = TextDirection.Content),
                                     cursorBrush = SolidColor(scheme.primary),
-                                    maxLines = if (compact) 1 else 2,
+                                    lineLimits = if (compact) TextFieldLineLimits.SingleLine else TextFieldLineLimits.MultiLine(maxHeightInLines = 2),
                                     keyboardOptions = KeyboardOptions(
                                         capitalization = KeyboardCapitalization.Sentences,
                                         keyboardType = KeyboardType.Text,
                                         imeAction = ImeAction.Done,
                                         platformImeOptions = PlatformImeOptions(encodePrivateImeOptions(PrivateImeOptions(panelHeightPx)))
                                     ),
-                                    keyboardActions = KeyboardActions(onDone = {
+                                    onKeyboardAction = KeyboardActionHandler {
                                         if (ready != null) insert(ready)
                                         else if (request.text.isNotEmpty()) wantInsert = true
-                                    })
+                                    }
                                 )
                             }
                         }

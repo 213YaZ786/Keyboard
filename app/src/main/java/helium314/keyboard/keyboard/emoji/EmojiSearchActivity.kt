@@ -33,8 +33,14 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.TextFieldDecorator
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.drop
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -200,7 +206,12 @@ class EmojiSearchActivity : ComponentActivity() {
                             }
                         }
                         val focusRequester = remember { FocusRequester() }
-                        var text by remember { mutableStateOf(TextFieldValue(searchText, selection = TextRange(searchText.length))) }
+                        // The field's text has one owner, the TextFieldState; search runs from its changes
+                        // https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/foundation/foundation/src/commonMain/kotlin/androidx/compose/foundation/text/input/TextFieldState.kt#TextFieldState
+                        val textState = rememberTextFieldState(searchText, TextRange(searchText.length))
+                        LaunchedEffect(textState) {
+                            snapshotFlow { textState.text.toString() }.drop(1).collect { search(it) }
+                        }
                         val textFieldColors = TextFieldDefaults.colors().copy(
                             unfocusedContainerColor = Color(colors.get(ColorType.EMOJI_SEARCH_BACKGROUND)),
                             unfocusedTextColor = Color(colors.get(ColorType.EMOJI_SEARCH_TEXT)),
@@ -213,27 +224,24 @@ class EmojiSearchActivity : ComponentActivity() {
                             LocalTextSelectionColors provides textFieldColors.textSelectionColors,
                             LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = fontFamily),
                         ) {
+                            // https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/foundation/foundation/src/commonMain/kotlin/androidx/compose/foundation/text/BasicTextField.kt#BasicTextField
                             BasicTextField(
-                                value = text,
+                                state = textState,
                                 modifier = Modifier.fillMaxWidth().heightIn(20.dp, 30.dp).focusRequester(focusRequester),
                                 textStyle = TextStyle(fontFamily = fontFamily, textDirection = TextDirection.Content, color = textFieldColors.unfocusedTextColor),
-                                onValueChange = {
-                                    text = it
-                                    search(it.text)
-                                },
                                 enabled = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Done,
                                     hintLocales = hintLocales,
                                     platformImeOptions = PlatformImeOptions(encodePrivateImeOptions(PrivateImeOptions(heightPx)))),
-                                keyboardActions = KeyboardActions(onDone = {
+                                onKeyboardAction = KeyboardActionHandler {
                                     if (Settings.getValues().mAutoCorrectEnabled) pressedKey = firstKey
                                     finish()
-                                }),
-                                singleLine = true,
-                                cursorBrush = SolidColor(textFieldColors.cursorColor)
-                            ) {
+                                },
+                                lineLimits = TextFieldLineLimits.SingleLine,
+                                cursorBrush = SolidColor(textFieldColors.cursorColor),
+                                decorator = TextFieldDecorator { innerTextField ->
                                 TextFieldDefaults.DecorationBox(
-                                    value = text.text,
+                                    value = textState.text.toString(),
                                     colors = textFieldColors,
 
                                     /**
@@ -242,20 +250,20 @@ class EmojiSearchActivity : ComponentActivity() {
                                      */
                                     contentPadding = PaddingValues(2.dp),
                                     visualTransformation = VisualTransformation.None,
-                                    innerTextField = it,
+                                    innerTextField = innerTextField,
                                     placeholder = { Text(stringResource(R.string.search_field_placeholder), fontFamily = fontFamily) },
                                     leadingIcon = { SearchIcon() },
                                     trailingIcon = {
                                         IconButton(onClick = {
-                                            text = TextFieldValue()
-                                            search("")
+                                            textState.clearText()
                                         }) { CloseIcon(cancel) }
                                     },
                                     singleLine = true,
                                     enabled = true,
                                     interactionSource = remember { MutableInteractionSource() },
                                 )
-                            }
+                                }
+                            )
                         }
                         LaunchedEffect(Unit) { focusRequester.requestFocus() }
                     }
