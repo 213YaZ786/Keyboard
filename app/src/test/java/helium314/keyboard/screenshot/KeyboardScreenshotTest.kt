@@ -4,6 +4,10 @@ package helium314.keyboard.screenshot
 import android.text.InputType
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
+import android.widget.TextView
+import helium314.keyboard.latin.settings.createPrefKeyForBooleanSettings
+import helium314.keyboard.latin.settings.findIndexOfDefaultSetting
 import android.view.inputmethod.EditorInfo
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -82,7 +86,29 @@ class KeyboardScreenshotTest : ScreenshotBase() {
     // InputTest's setup, the field started as its setInputType does
     // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/test/java/helium314/keyboard/InputTest.kt#InputTest
     @After
-    fun plainField() = startField(InputType.TYPE_CLASS_TEXT)
+    fun plainField() {
+        latinIME.prefs().edit(commit = true) { written.forEach { remove(it) } }
+        written.clear()
+        Settings.getInstance().loadSettings(latinIME)
+        startField(InputType.TYPE_CLASS_TEXT)
+    }
+
+    // The switches a test turned on, put back after it, the settings read again so the view made next sees them; the
+    // setting written and loaded as InputTest's setup does
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/test/java/helium314/keyboard/InputTest.kt#InputTest
+    private val written = mutableListOf<String>()
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/test/java/helium314/keyboard/InputTest.kt#InputTest
+    private fun setIntPref(key: String, value: Int) {
+        written.add(key)
+        latinIME.prefs().edit(commit = true) { putInt(key, value) }
+        Settings.getInstance().loadSettings(latinIME)
+    }
+
+    private fun setPref(key: String) {
+        written.add(key)
+        latinIME.prefs().edit(commit = true) { putBoolean(key, true) }
+        Settings.getInstance().loadSettings(latinIME)
+    }
 
     @Test
     fun letters() = captureMultiDevice("keyboard_letters", window = true) { Keyboard() }
@@ -213,6 +239,82 @@ class KeyboardScreenshotTest : ScreenshotBase() {
         inputView!!.findViewById<SuggestionStripView>(R.id.suggestion_strip_view).showMessage(VoiceMissingView(latinIME) {})
     }) { Keyboard() }
 
+    // A letter held down, the long press timer not run: the key's preview callout over it (MainKeyboardView.java:409
+    // showKeyPreview, KeyPreviewChoreographer.placeAndShowKeyPreview)
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/test/java/helium314/keyboard/InputTest.kt#InputTest
+    @Test
+    fun keyPreview() = captureMultiDevice("keyboard_key_preview", window = true, interact = {
+        touchKey('g'.code, MotionEvent.ACTION_DOWN)
+    }) {
+        // the long press delay raised (Settings.java:136 PREF_KEY_LONGPRESS_TIMEOUT, read at SettingsValues.java:259), so the
+        // looper's idling before the picture never reaches the timer and g's popup panel stays shut; the preview switched on
+        // (Settings.PREF_POPUP_ON, SettingsValues.java:203: Defaults reads it false from the JVM's small display)
+        Keyboard(before = {
+            setIntPref(Settings.PREF_KEY_LONGPRESS_TIMEOUT, 600_000)
+            setPref(Settings.PREF_POPUP_ON)
+        })
+    }
+
+    // One-handed mode on: the keys narrowed to one side (Settings.java:151-153 the prefix, SettingsKt.createPrefKeyForBooleanSettings
+    // builds the key as Settings.java:400 readOneHandedModeEnabled reads it), written before the input view is made
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/test/java/helium314/keyboard/InputTest.kt#InputTest
+    @Test
+    fun oneHanded() = captureMultiDevice("keyboard_one_handed", window = true) {
+        Keyboard(before = {
+            val index = findIndexOfDefaultSetting(false, false, false) // portrait, not split, not folded
+            setPref(createPrefKeyForBooleanSettings(Settings.PREF_ONE_HANDED_MODE_PREFIX, index, 3))
+        })
+    }
+
+    // The split keyboard on (Settings.java:99 PREF_ENABLE_SPLIT_KEYBOARD, the portrait key), written before the view is made
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/test/java/helium314/keyboard/InputTest.kt#InputTest
+    @Test
+    fun split() = captureMultiDevice("keyboard_split", window = true) {
+        Keyboard(before = { setPref(Settings.PREF_ENABLE_SPLIT_KEYBOARD) })
+    }
+
+    // Nine words, not the bar's three (as the suggestions test lays them), then a long press on the first word, the way
+    // a user opens the panel (SuggestionStripView.kt:640 showMoreSuggestions, from onLongClick at :560)
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/test/java/helium314/keyboard/InputTest.kt#InputTest
+    @Test
+    fun moreSuggestions() = captureMultiDevice("keyboard_more_suggestions", window = true, interact = {
+        val typed = SuggestedWordInfo("he", "", SuggestedWordInfo.MAX_SCORE, SuggestedWordInfo.KIND_TYPED,
+            Dictionary.DICTIONARY_USER_TYPED, SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE)
+        val main = Dictionary.PhonyDictionary(Dictionary.TYPE_MAIN)
+        val others = listOf("hello", "help", "here", "head", "heart", "heavy", "heat", "hero")
+            .map { SuggestedWordInfo(it, "", 0, SuggestedWordInfo.KIND_COMPLETION, main, 0, 0) }
+        val words = SuggestedWords(ArrayList(listOf(typed) + others), null, typed, false, true, false,
+            SuggestedWords.INPUT_STYLE_TYPING, 0)
+        val strip = inputView!!.findViewById<SuggestionStripView>(R.id.suggestion_strip_view)
+        strip.setSuggestions(words, false)
+        settle(false)
+        val first = strip.findViewById<ViewGroup>(R.id.suggestions_strip).getChildAt(0) as TextView
+        first.performLongClick()
+    }) { Keyboard() }
+
+    // Dictation listening: the mic as the stop button (DictationController.kt:128 begin calls ime.setDictating(true), which
+    // SuggestionStripView.kt:472 setDictating draws). The controller's own start path needs a recognizer and Robolectric
+    // has no SpeechRecognizer shadow, so the strip's call is made as begin makes it.
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/test/java/helium314/keyboard/InputTest.kt#InputTest
+    @Test
+    fun dictation() = captureMultiDevice("keyboard_dictation", window = true, interact = {
+        latinIME.setDictating(true)
+    }) { Keyboard() }
+
+    // The letters page on a phone on its side, light and dark: captureForDevice with a landscape spec (width above
+    // height: Robolectric's configuration reads orientation 2 from the sizes), as Now in Android's captureForDevice sets its
+    // qualifiers from the spec
+    // https://raw.githubusercontent.com/android/nowinandroid/main/core/screenshot-testing/src/main/kotlin/com/google/samples/apps/nowinandroid/core/testing/util/ScreenshotHelper.kt#captureForDevice
+    @Test
+    fun landscape() {
+        val spec = "spec:shape=Normal,width=914,height=411,unit=dp,dpi=420"
+        listOf(false, true).forEach { dark ->
+            captureForDevice("phone", spec, "keyboard_landscape", dark = dark, window = true) {
+                Keyboard(before = { Settings.getInstance().loadSettings(latinIME) })
+            }
+        }
+    }
+
     // The mic's slot is the bar's height (ResourceUtils.getStripButtonSlot), its circle staying getStripButtonSize
     // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/test/java/helium314/keyboard/InputTest.kt#InputTest
     @Test
@@ -253,9 +355,9 @@ class KeyboardScreenshotTest : ScreenshotBase() {
 
     // The input view at the bottom of the window, made again for each picture (its size, night and style).
     @Composable
-    private fun Keyboard() {
+    private fun Keyboard(before: () -> Unit = {}) {
         Box(Modifier.fillMaxSize()) {
-            AndroidView(factory = { makeInputView() }, modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter))
+            AndroidView(factory = { before(); makeInputView() }, modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter))
         }
     }
 
