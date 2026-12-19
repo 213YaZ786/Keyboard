@@ -33,6 +33,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import helium314.keyboard.keyboard.internal.KeyboardIconsSet
 import helium314.keyboard.latin.R
+import helium314.keyboard.latin.ui.component.softBottomEdge
+import helium314.keyboard.latin.ui.component.softTopEdge
 import helium314.keyboard.latin.settings.customIconNames
 import helium314.keyboard.latin.utils.getStringResourceOrName
 import helium314.keyboard.latin.utils.prefs
@@ -96,7 +98,13 @@ fun CustomizeIconsDialog(
         onNeutral = { showDeletePrefConfirmDialog = true },
         title = { Text(stringResource(R.string.customize_icons)) },
         content = {
-            LazyColumn(state = state) {
+            // fades where the list is cut, as latin/ui/component/ChoiceDialog.kt (softTopEdge, softBottomEdge)
+            LazyColumn(
+                state = state,
+                modifier = Modifier
+                    .softTopEdge({ 0.dp }, { if (state.canScrollBackward) 1f else 0f })
+                    .softBottomEdge({ 0.dp }, { if (state.canScrollForward) 1f else 0f }),
+            ) {
                 items(keyIcons, key = { it.displayName }) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -145,9 +153,13 @@ fun CustomizeIconsDialog(
             },
             title = { Text(showIconDialog!!.displayName) },
             content = {
+                // fades where the grid is cut, as latin/ui/component/ChoiceDialog.kt (softTopEdge, softBottomEdge)
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 64.dp),
-                    state = gridState
+                    state = gridState,
+                    modifier = Modifier
+                        .softTopEdge({ 0.dp }, { if (gridState.canScrollBackward) 1f else 0f })
+                        .softBottomEdge({ 0.dp }, { if (gridState.canScrollForward) 1f else 0f }),
                 ) {
                     items(icons, key = { it }) { resId ->
                         val color = if (resId == selectedIcon) MaterialTheme.colorScheme.primary

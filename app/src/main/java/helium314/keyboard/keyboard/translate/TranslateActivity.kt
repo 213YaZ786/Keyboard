@@ -84,6 +84,8 @@ import helium314.keyboard.latin.ui.component.BoldButton
 import helium314.keyboard.latin.ui.component.LoadingMark
 import helium314.keyboard.latin.ui.component.ZoneSurface
 import helium314.keyboard.latin.ui.component.rememberHaptics
+import helium314.keyboard.latin.ui.component.softBottomEdge
+import helium314.keyboard.latin.ui.component.softTopEdge
 import helium314.keyboard.latin.ui.glass.LocalGlass
 import helium314.keyboard.latin.ui.glass.glassGround
 import helium314.keyboard.latin.utils.SubtypeSettings
@@ -379,7 +381,14 @@ class TranslateActivity : ComponentActivity() {
                         compact -> Modifier.heightIn(max = pill)
                         else -> Modifier.heightIn(max = CHIPS_MAX_HEIGHT)
                     }
-                    Box(chipsModifier.verticalScroll(rememberScrollState())) {
+                    // fades where the pills are cut, as latin/ui/component/ChoiceDialog.kt (softTopEdge, softBottomEdge)
+                    val chipsScroll = rememberScrollState()
+                    Box(
+                        chipsModifier
+                            .softTopEdge({ 0.dp }, { if (chipsScroll.canScrollBackward) 1f else 0f })
+                            .softBottomEdge({ 0.dp }, { if (chipsScroll.canScrollForward) 1f else 0f })
+                            .verticalScroll(chipsScroll)
+                    ) {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             shownCodes.forEach { code -> Pill(languageName(code, uiLocale), code == target, pill) { choose(code) } }
                             Pill(stringResource(R.string.translate_more), expanded, pill) { moreOpen = !moreOpen }
@@ -392,7 +401,14 @@ class TranslateActivity : ComponentActivity() {
                             fieldZone(Modifier.weight(1f).fillMaxHeight())
                             if (expanded) {
                                 // over the translation: every other language, in place of it and of Insert
-                                Box(Modifier.weight(2f).fillMaxHeight().verticalScroll(rememberScrollState())) {
+                                // fades where the languages are cut, as latin/ui/component/ChoiceDialog.kt (softTopEdge, softBottomEdge)
+                                val othersScroll = rememberScrollState()
+                                Box(
+                                    Modifier.weight(2f).fillMaxHeight()
+                                        .softTopEdge({ 0.dp }, { if (othersScroll.canScrollBackward) 1f else 0f })
+                                        .softBottomEdge({ 0.dp }, { if (othersScroll.canScrollForward) 1f else 0f })
+                                        .verticalScroll(othersScroll)
+                                ) {
                                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         others.forEach { code -> Pill(languageName(code, uiLocale), code == target, pill) { choose(code) } }
                                     }
@@ -437,13 +453,29 @@ class TranslateActivity : ComponentActivity() {
         if (empty) return
         when (shown) {
             null -> LoadingMark(size = 24.dp)
-            is TranslationResult.Ok -> Text(
-                shown.text,
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content)
-            )
+            is TranslationResult.Ok -> {
+                // fades where the translation is cut, as latin/ui/component/ChoiceDialog.kt (softTopEdge, softBottomEdge)
+                val textScroll = rememberScrollState()
+                Text(
+                    shown.text,
+                    modifier = Modifier
+                        .softTopEdge({ 0.dp }, { if (textScroll.canScrollBackward) 1f else 0f })
+                        .softBottomEdge({ 0.dp }, { if (textScroll.canScrollForward) 1f else 0f })
+                        .verticalScroll(textScroll),
+                    style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content)
+                )
+            }
             TranslationResult.NotDetected -> Text(stringResource(R.string.translate_not_detected), style = MaterialTheme.typography.bodyLarge)
-            is TranslationResult.NotDownloaded -> Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            is TranslationResult.NotDownloaded -> {
+                // fades where the panel is cut, as latin/ui/component/ChoiceDialog.kt (softTopEdge, softBottomEdge)
+                val missingScroll = rememberScrollState()
+                Column(
+                    Modifier
+                        .softTopEdge({ 0.dp }, { if (missingScroll.canScrollBackward) 1f else 0f })
+                        .softBottomEdge({ 0.dp }, { if (missingScroll.canScrollForward) 1f else 0f })
+                        .verticalScroll(missingScroll),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                 Text(stringResource(R.string.translate_not_downloaded, shown.language), style = MaterialTheme.typography.bodyLarge)
                 val open = remember { Translator.launchIntent(this@TranslateActivity) }
                 if (open != null)
@@ -451,6 +483,7 @@ class TranslateActivity : ComponentActivity() {
                         startActivity(open)
                         finish()
                     }) { Text(stringResource(R.string.translate_open)) }
+                }
             }
             TranslationResult.Failed -> Text(
                 stringResource(R.string.translate_failed),

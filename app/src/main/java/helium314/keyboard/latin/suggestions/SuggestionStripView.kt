@@ -131,7 +131,12 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     // toolbar views, drawables and setup
     private val toolbar: ViewGroup = findViewById(R.id.toolbar)
-    private val toolbarContainer: View = findViewById(R.id.toolbar_container)
+    // Android's own fading edge, drawn only where the toolbar row is cut (View#setHorizontalFadingEdgeEnabled, length as View's default)
+    // https://raw.githubusercontent.com/LineageOS/android_frameworks_base/lineage-23.0/core/java/android/view/View.java#setVerticalFadingEdgeEnabled
+    private val toolbarContainer: View = findViewById<View>(R.id.toolbar_container).apply {
+        isHorizontalFadingEdgeEnabled = true
+        setFadingEdgeLength(android.view.ViewConfiguration.get(context).scaledFadingEdgeLength)
+    }
     private val pinnedKeys: ViewGroup = findViewById(R.id.pinned_keys)
     private val suggestionsStrip: ViewGroup = findViewById(R.id.suggestions_strip)
     private val toolbarExpandKey = findViewById<ImageButton>(R.id.suggestions_strip_toolbar_key)

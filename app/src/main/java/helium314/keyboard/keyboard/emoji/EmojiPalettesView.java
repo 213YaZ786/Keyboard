@@ -124,6 +124,10 @@ public final class EmojiPalettesView extends LinearLayout
                 }
             });
 
+            // Android's own fading edge, drawn only where emoji are cut (View#setVerticalFadingEdgeEnabled, length as View's default)
+            // https://raw.githubusercontent.com/LineageOS/android_frameworks_base/lineage-23.0/core/java/android/view/View.java#setVerticalFadingEdgeEnabled
+            emojiRecyclerView.setVerticalFadingEdgeEnabled(true);
+            emojiRecyclerView.setFadingEdgeLength(android.view.ViewConfiguration.get(parent.getContext()).getScaledFadingEdgeLength());
             emojiRecyclerView.setPersistentDrawingCache(PERSISTENT_NO_CACHE);
             return viewHolder;
         }

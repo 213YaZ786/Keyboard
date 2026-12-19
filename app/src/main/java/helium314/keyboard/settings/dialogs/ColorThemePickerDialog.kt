@@ -17,6 +17,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import helium314.keyboard.latin.ui.component.GlassRadio
+import helium314.keyboard.latin.ui.component.softBottomEdge
+import helium314.keyboard.latin.ui.component.softTopEdge
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
@@ -115,7 +117,13 @@ fun ColorThemePickerDialog(
             CompositionLocalProvider(
                 LocalTextStyle provides MaterialTheme.typography.bodyLarge
             ) {
-                LazyColumn(state = state) {
+                // fades where the list is cut, as latin/ui/component/ChoiceDialog.kt (softTopEdge, softBottomEdge)
+                LazyColumn(
+                    state = state,
+                    modifier = Modifier
+                        .softTopEdge({ 0.dp }, { if (state.canScrollBackward) 1f else 0f })
+                        .softBottomEdge({ 0.dp }, { if (state.canScrollForward) 1f else 0f }),
+                ) {
                     items(colors) { item ->
                         if (item == "") {
                             AddColorRow(onDismissRequest, userColors, targetScreen, setting.key)

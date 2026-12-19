@@ -99,6 +99,10 @@ class ClipboardHistoryView @JvmOverloads constructor(
             layoutManager = StaggeredGridLayoutManager(colCount, StaggeredGridLayoutManager.VERTICAL)
             @Suppress("deprecation") // "no cache" should be fine according to warning in https://developer.android.com/reference/android/view/ViewGroup#setPersistentDrawingCache(int)
             persistentDrawingCache = PERSISTENT_NO_CACHE
+            // Android's own fading edge, drawn only where entries are cut (View#setVerticalFadingEdgeEnabled, length as View's default)
+            // https://raw.githubusercontent.com/LineageOS/android_frameworks_base/lineage-23.0/core/java/android/view/View.java#setVerticalFadingEdgeEnabled
+            isVerticalFadingEdgeEnabled = true
+            setFadingEdgeLength(android.view.ViewConfiguration.get(context).scaledFadingEdgeLength)
             clipboardLayoutParams.setListProperties(this)
             placeholderView = this@ClipboardHistoryView.placeholderView
         }

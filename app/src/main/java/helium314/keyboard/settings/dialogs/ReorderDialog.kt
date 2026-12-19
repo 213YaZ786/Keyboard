@@ -26,6 +26,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import helium314.keyboard.latin.R
+import helium314.keyboard.latin.ui.component.softBottomEdge
+import helium314.keyboard.latin.ui.component.softTopEdge
 import helium314.keyboard.latin.utils.Theme
 import helium314.keyboard.latin.utils.previewDark
 import sh.calvin.reorderable.ReorderableItem
@@ -59,8 +61,12 @@ fun <T: Any> ReorderDialog(
         modifier = modifier,
         title = title,
         content = {
+            // fades where the list is cut, as latin/ui/component/ChoiceDialog.kt (softTopEdge, softBottomEdge)
             LazyColumn(
                 state = listState,
+                modifier = Modifier
+                    .softTopEdge({ 0.dp }, { if (listState.canScrollBackward) 1f else 0f })
+                    .softBottomEdge({ 0.dp }, { if (listState.canScrollForward) 1f else 0f }),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 items(reorderableItems, key = getKey) { item ->

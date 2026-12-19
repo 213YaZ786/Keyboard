@@ -26,6 +26,9 @@ import androidx.compose.ui.unit.dp
 import helium314.keyboard.keyboard.internal.KeyboardIconsSet
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode.checkAndConvertCode
 import helium314.keyboard.latin.R
+import androidx.compose.foundation.lazy.rememberLazyListState
+import helium314.keyboard.latin.ui.component.softBottomEdge
+import helium314.keyboard.latin.ui.component.softTopEdge
 import helium314.keyboard.latin.utils.ToolbarKey
 import helium314.keyboard.latin.utils.getCodeForToolbarKey
 import helium314.keyboard.latin.utils.getCodeForToolbarKeyLongClick
@@ -57,7 +60,13 @@ fun ToolbarKeysCustomizer(
         onNeutral = { showDeletePrefConfirmDialog = true },
         title = { Text(stringResource(R.string.customize_toolbar_key_codes)) },
         content = {
+            // fades where the list is cut, as latin/ui/component/ChoiceDialog.kt (softTopEdge, softBottomEdge)
+            val listState = rememberLazyListState()
             LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .softTopEdge({ 0.dp }, { if (listState.canScrollBackward) 1f else 0f })
+                    .softBottomEdge({ 0.dp }, { if (listState.canScrollForward) 1f else 0f }),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 items(ToolbarKey.entries) {

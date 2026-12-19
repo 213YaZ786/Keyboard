@@ -577,6 +577,10 @@ public final class KeyboardSwitcher {
         mEmojiTabStripView = mCurrentInputView.findViewById(R.id.emoji_tab_strip);
         mClipboardStripView = mCurrentInputView.findViewById(R.id.clipboard_strip);
         mClipboardStripScrollView = mCurrentInputView.findViewById(R.id.clipboard_strip_scroll_view);
+        // Android's own fading edge, drawn only where the row is cut (View#setHorizontalFadingEdgeEnabled, length as View's default)
+        // https://raw.githubusercontent.com/LineageOS/android_frameworks_base/lineage-23.0/core/java/android/view/View.java#setVerticalFadingEdgeEnabled
+        mClipboardStripScrollView.setHorizontalFadingEdgeEnabled(true);
+        mClipboardStripScrollView.setFadingEdgeLength(android.view.ViewConfiguration.get(mClipboardStripScrollView.getContext()).getScaledFadingEdgeLength());
         if (KeyboardTheme.isOwnLayout(Settings.getValues().mColors.getThemeStyle())) {
             // Keyboard: our layout (Glass and Rounded) has no band above the emoji and clipboard views either, the frame's ground shows
             mEmojiTabStripView.setBackground(null);
