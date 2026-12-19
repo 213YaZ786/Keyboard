@@ -1,0 +1,5 @@
+New
+- Sticky Backspace: right after deleting, a quick tap that lands on a key beside Backspace still deletes. In Settings > Advanced, on by default.
+
+Fixes
+- In Arabic and other right-to-left languages, the clipboard and emoji pages now read from right to left.
