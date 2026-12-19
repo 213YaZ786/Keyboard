@@ -1,8 +1,14 @@
 # Builds on every push and pull request, and publishes a release for every
 # green build on main.
 #
+# Ported:
+# https://github.com/actions/attest-build-provenance/blob/main/README.md#usage (the attestation step, its permissions)
+# https://github.com/actions/attest-build-provenance/blob/main/action.yml#inputs (subject-path)
+# https://github.com/213YaZ786/Store/blob/main/.github/workflows/build.yml#release (SHA512SUMS.txt, the summary, the notes)
+#
 # Action versions: actions/checkout v7, actions/setup-java v6,
-# actions/upload-artifact v7, gradle/actions v6. Dependabot moves them.
+# actions/upload-artifact v7, gradle/actions v6,
+# actions/attest-build-provenance v4.2.2. Dependabot moves them.
 #
 # Shared across the apps of this base: edit Modules/shared, then run sync.sh.
 name: Build
@@ -15,6 +21,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 concurrency:
   group: build-${{ github.ref }}
@@ -130,8 +138,10 @@ jobs:
           [ -f "$RELEASE" ] || RELEASE=app/build/outputs/apk/release/app-release-unsigned.apk
           cp "$RELEASE" "release/Keyboard-$VERSION.apk"
           cp app/build/outputs/apk/debug/app-debug.apk "release/Keyboard-$VERSION-debug.apk"
-          ( cd release && sha256sum ./*.apk > SHA256SUMS.txt )
-          cat release/SHA256SUMS.txt
+          # SHA-512 is the sum Store and the apps check; SHA256SUMS.txt stays
+          # for the installs made before, which read only that file.
+          ( cd release && sha512sum ./*.apk > SHA512SUMS.txt && sha256sum ./*.apk > SHA256SUMS.txt )
+          cat release/SHA512SUMS.txt release/SHA256SUMS.txt
 
       # The app declares a handful of permissions and depends on libraries
       # that declare a few of their own, WorkManager above all. Allowed: the
@@ -195,13 +205,14 @@ jobs:
           {
             echo "## Keyboard $VERSION (versionCode $CODE)"
             echo
-            echo "| File | Size | SHA-256 |"
-            echo "| --- | --- | --- |"
+            echo "| File | Size | SHA-512 | SHA-256 |"
+            echo "| --- | --- | --- | --- |"
             for apk in release/*.apk
             do
               size="$(du -h "$apk" | cut -f1)"
+              sum512="$(sha512sum "$apk" | cut -d' ' -f1)"
               sum="$(sha256sum "$apk" | cut -d' ' -f1)"
-              echo "| $(basename "$apk") | $size | \`$sum\` |"
+              echo "| $(basename "$apk") | $size | \`$sum512\` | \`$sum\` |"
             done
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -228,6 +239,13 @@ jobs:
           path: release/*
           if-no-files-found: error
 
+      # Signed build provenance for the APK, checked with gh attestation verify.
+      - name: Attest the APK
+        if: ${{ github.event_name != 'pull_request' && steps.signing.outputs.ready == 'true' }}
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: release/*.apk
+
       # One release per green build on main. The first build of a version
       # takes the plain tag, the next ones carry the run number, so a release
       # is never overwritten and the history stays readable.
@@ -247,7 +265,8 @@ jobs:
             echo "versionCode $CODE"
             echo
             echo '```'
-            cat release/SHA256SUMS.txt
+            cat release/SHA512SUMS.txt release/SHA256SUMS.txt
+            echo "gh attestation verify Keyboard-$VERSION.apk -R $GITHUB_REPOSITORY"
             echo '```'
           } > notes.md
           gh release create "$TAG" release/* \
