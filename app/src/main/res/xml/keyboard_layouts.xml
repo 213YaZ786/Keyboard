@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Source: https://raw.githubusercontent.com/aosp-mirror/platform_frameworks_base/main/packages/InputDevices/res/xml/keyboard_layouts.xml#keyboard_layout_french
+     (the entry's attributes). Read by KeyboardLayoutManager.java#visitKeyboardLayoutsInPackage. -->
+<keyboard-layouts xmlns:android="http://schemas.android.com/apk/res/android">
+    <keyboard-layout
+        android:name="keyboard_layout_berber_algeria_latin"
+        android:label="@string/keyboard_layout_berber_algeria_latin_label"
+        android:keyboardLayout="@raw/keyboard_layout_berber_algeria_latin"
+        android:keyboardLocale="kab-Latn-DZ"
+        android:keyboardLayoutType="azerty" />
+
+    <keyboard-layout
+        android:name="keyboard_layout_berber_algeria_tifinagh"
+        android:label="@string/keyboard_layout_berber_algeria_tifinagh_label"
+        android:keyboardLayout="@raw/keyboard_layout_berber_algeria_tifinagh"
+        android:keyboardLocale="zgh-Tfng,kab-Tfng-DZ"
+        android:keyboardLayoutType="azerty" />
+</keyboard-layouts>

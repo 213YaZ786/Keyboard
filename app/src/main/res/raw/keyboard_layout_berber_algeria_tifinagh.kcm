@@ -1,0 +1,387 @@
+# Copyright (C) 2012 The Android Open Source Project
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+#
+# Berber (Algeria, Tifinagh), AZERTY positions.
+#
+# The map lines are AOSP's French map
+# https://raw.githubusercontent.com/aosp-mirror/platform_frameworks_base/main/packages/InputDevices/res/raw/keyboard_layout_french.kcm
+# and the keys are xkeyboard-config's symbols/dz "ber" (MIT/X11, original author Noureddine LOUAHEDJ)
+# https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config/-/raw/master/symbols/dz
+# with its four levels: base, shift, AltGr, Shift+AltGr.
+#
+
+type OVERLAY
+
+map key 16 A
+map key 17 Z
+map key 30 Q
+map key 39 M
+map key 44 W
+map key 50 COMMA
+map key 51 SEMICOLON
+map key 86 PLUS
+
+### ROW 1
+
+key GRAVE {
+    label:                              '\u00b2'
+    base:                               '\u00b2'
+    shift:                              '\u00b3'
+    ralt:                               '\u00b9'
+    shift+ralt:                         '\u0327'
+}
+
+key 1 {
+    label:                              '&'
+    base:                               '&'
+    shift, capslock:                    '1'
+    shift+capslock:                     '&'
+    ralt:                               '\u030c'
+    shift+ralt:                         '\u0328'
+}
+
+key 2 {
+    label:                              '\u00e9'
+    base:                               '\u00e9'
+    shift, capslock:                    '2'
+    shift+capslock:                     '\u00e9'
+    ralt:                               '~'
+    shift+ralt:                         '\u00c9'
+}
+
+key 3 {
+    label:                              '"'
+    base:                               '"'
+    shift, capslock:                    '3'
+    shift+capslock:                     '"'
+    ralt:                               '#'
+    shift+ralt:                         '\u0306'
+}
+
+key 4 {
+    label:                              '\''
+    base:                               '\''
+    shift, capslock:                    '4'
+    shift+capslock:                     '\''
+    ralt:                               '{'
+    shift+ralt:                         '\u2014'
+}
+
+key 5 {
+    label:                              '('
+    base:                               '('
+    shift, capslock:                    '5'
+    shift+capslock:                     '('
+    ralt:                               '['
+    shift+ralt:                         '\u2013'
+}
+
+key 6 {
+    label:                              '-'
+    base:                               '-'
+    shift, capslock:                    '6'
+    shift+capslock:                     '-'
+    ralt:                               '|'
+    shift+ralt:                         '\u2011'
+}
+
+key 7 {
+    label:                              '\u00e8'
+    base:                               '\u00e8'
+    shift, capslock:                    '7'
+    shift+capslock:                     '\u00e8'
+    ralt:                               '`'
+    shift+ralt:                         '\u00c8'
+}
+
+key 8 {
+    label:                              '_'
+    base:                               '_'
+    shift, capslock:                    '8'
+    shift+capslock:                     '_'
+    ralt:                               '\\'
+    shift+ralt:                         '\u2122'
+}
+
+key 9 {
+    label:                              '\u00e7'
+    base:                               '\u00e7'
+    shift, capslock:                    '9'
+    shift+capslock:                     '\u00e7'
+    ralt:                               '^'
+    shift+ralt:                         '\u00c7'
+}
+
+key 0 {
+    label:                              '\u00e0'
+    base:                               '\u00e0'
+    shift, capslock:                    '0'
+    shift+capslock:                     '\u00e0'
+    ralt:                               '@'
+    shift+ralt:                         '\u00c0'
+}
+
+key MINUS {
+    label:                              ')'
+    base:                               ')'
+    shift, capslock:                    '\u00b0'
+    shift+capslock:                     ')'
+    ralt:                               ']'
+    shift+ralt:                         '\u2260'
+}
+
+key EQUALS {
+    label:                              '='
+    base:                               '='
+    shift, capslock:                    '+'
+    shift+capslock:                     '='
+    ralt:                               '}'
+    shift+ralt:                         '\u00b1'
+}
+
+### ROW 2
+
+key A {
+    label:                              '\u2d30'
+    base:                               '\u2d30'
+}
+
+key Z {
+    label:                              '\u2d63'
+    base:                               '\u2d63'
+    shift:                              '\u2d65'
+    ralt:                               '\u2d64'
+}
+
+key E {
+    label:                              '\u2d3b'
+    base:                               '\u2d3b'
+    shift:                              '\u2d66'
+}
+
+key R {
+    label:                              '\u2d54'
+    base:                               '\u2d54'
+    shift:                              '\u2d55'
+}
+
+key T {
+    label:                              '\u2d5c'
+    base:                               '\u2d5c'
+    shift:                              '\u2d5f'
+    ralt:                               '\u2d5d'
+}
+
+key Y {
+    label:                              '\u2d62'
+    base:                               '\u2d62'
+}
+
+key U {
+    label:                              '\u2d53'
+    base:                               '\u2d53'
+}
+
+key I {
+    label:                              '\u2d49'
+    base:                               '\u2d49'
+}
+
+key O {
+    label:                              '\u2d44'
+    base:                               '\u2d44'
+    shift:                              '\u2d67'
+}
+
+key P {
+    label:                              '\u2d43'
+    base:                               '\u2d43'
+}
+
+key LEFT_BRACKET {
+    label:                              '\u2d6f'
+    base:                               '\u2d6f'
+}
+
+key RIGHT_BRACKET {
+    label:                              '$'
+    base:                               '$'
+    shift:                              '\u00a3'
+    ralt:                               '\u00f8'
+    shift+ralt:                         '\u00d8'
+}
+
+### ROW 3
+
+key Q {
+    label:                              '\u2d47'
+    base:                               '\u2d47'
+    shift:                              '\u2d48'
+}
+
+key S {
+    label:                              '\u2d59'
+    base:                               '\u2d59'
+    shift:                              '\u2d5a'
+}
+
+key D {
+    label:                              '\u2d37'
+    base:                               '\u2d37'
+    shift:                              '\u2d39'
+    ralt:                               '\u2d38'
+    shift+ralt:                         '\u2d3a'
+}
+
+key F {
+    label:                              '\u2d3c'
+    base:                               '\u2d3c'
+}
+
+key G {
+    label:                              '\u2d33'
+    base:                               '\u2d33'
+    shift:                              '\u2d35'
+    ralt:                               '\u2d34'
+    shift+ralt:                         '\u2d36'
+}
+
+key H {
+    label:                              '\u2d40'
+    base:                               '\u2d40'
+    shift:                              '\u2d41'
+    ralt:                               '\u2d42'
+}
+
+key J {
+    label:                              '\u2d4a'
+    base:                               '\u2d4a'
+    shift:                              '\u2d4b'
+    ralt:                               '\u2d4c'
+}
+
+key K {
+    label:                              '\u2d3d'
+    base:                               '\u2d3d'
+    shift:                              '\u2d3f'
+    ralt:                               '\u2d3e'
+}
+
+key L {
+    label:                              '\u2d4d'
+    base:                               '\u2d4d'
+}
+
+key M {
+    label:                              '\u2d4e'
+    base:                               '\u2d4e'
+}
+
+key APOSTROPHE {
+    label:                              '\u00f9'
+    base:                               '\u00f9'
+    shift:                              '%'
+    ralt:                               '\u0301'
+    shift+ralt:                         '\u00d9'
+}
+
+key BACKSLASH {
+    label:                              '*'
+    base:                               '*'
+    shift:                              '\u00b5'
+    ralt:                               '\u0300'
+    shift+ralt:                         '\u0304'
+}
+
+### ROW 4
+
+key PLUS {
+    label:                              '<'
+    base:                               '<'
+    shift:                              '>'
+    ralt:                               '\u2264'
+    shift+ralt:                         '\u2265'
+}
+
+key W {
+    label:                              '\u2d61'
+    base:                               '\u2d61'
+}
+
+key X {
+    label:                              '\u2d45'
+    base:                               '\u2d45'
+    shift:                              '\u2d46'
+}
+
+key C {
+    label:                              '\u2d5b'
+    base:                               '\u2d5b'
+    shift:                              '\u2d5e'
+}
+
+key V {
+    label:                              '\u2d56'
+    base:                               '\u2d56'
+    shift:                              '\u2d57'
+    ralt:                               '\u2d58'
+    shift+ralt:                         '\u2d60'
+}
+
+key B {
+    label:                              '\u2d31'
+    base:                               '\u2d31'
+    shift:                              '\u2d32'
+    ralt:                               '\u2d52'
+}
+
+key N {
+    label:                              '\u2d4f'
+    base:                               '\u2d4f'
+    shift:                              '\u2d50'
+    ralt:                               '\u2d51'
+}
+
+key COMMA {
+    label:                              ','
+    base:                               ','
+    shift:                              '?'
+    ralt:                               '\u00bf'
+    shift+ralt:                         '\u2026'
+}
+
+key SEMICOLON {
+    label:                              ';'
+    base:                               ';'
+    shift:                              '.'
+    ralt:                               '\u00d7'
+    shift+ralt:                         '\u22c5'
+}
+
+key PERIOD {
+    label:                              ':'
+    base:                               ':'
+    shift:                              '/'
+    ralt:                               '\u00f7'
+    shift+ralt:                         '\u2215'
+}
+
+key SLASH {
+    label:                              '!'
+    base:                               '!'
+    shift:                              '\u00a7'
+    ralt:                               '\u00a1'
+    shift+ralt:                         '\u2212'
+}

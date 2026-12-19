@@ -53,6 +53,9 @@ our Language app's translation and our Store's door, signed by us.
   words from [CLDR](https://cldr.unicode.org) (Unicode License v3) and the
   [emoji-search-index of Signal](https://github.com/signalapp/emoji-search-index)
   (AGPL-3.0); these data files stay under the AGPL-3.0.
+- [xkeyboard-config](https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config)
+  symbols/dz (MIT) and AOSP's [InputDevices](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/packages/InputDevices)
+  (Apache-2.0): the two Berber hardware layouts of Android's Physical keyboard settings.
 - [Konfetti](https://github.com/DanielMartinus/Konfetti) 2.0.5 (ISC): the confetti
   of the easter eggs.
 - [Noto Animated Emoji](https://googlefonts.github.io/noto-emoji-animation/)

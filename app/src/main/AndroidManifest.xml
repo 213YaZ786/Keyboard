@@ -138,6 +138,23 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
             </intent-filter>
         </receiver>
 
+        <!-- Keyboard: hardware layouts for Android's Physical keyboard settings, as AOSP's InputDevices declares its
+             receiver (https://raw.githubusercontent.com/aosp-mirror/platform_frameworks_base/main/packages/InputDevices/AndroidManifest.xml)
+             and Extra Keyboard Layouts
+             (https://raw.githubusercontent.com/calin-darie/extra-keyboard-layouts/master/app/src/main/AndroidManifest.xml).
+             The permission is ours: only the system may send it a broadcast; KeyboardLayoutManager only queries the
+             receiver's meta-data, which a permission does not block. -->
+        <receiver android:name=".hardware.InputDeviceReceiver"
+            android:label="@string/english_ime_name"
+            android:permission="android.permission.BIND_INPUT_METHOD"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.hardware.input.action.QUERY_KEYBOARD_LAYOUTS" />
+            </intent-filter>
+            <meta-data android:name="android.hardware.input.metadata.KEYBOARD_LAYOUTS"
+                android:resource="@xml/keyboard_layouts" />
+        </receiver>
+
         <!-- Keyboard: after an update the app installed itself, a notification to open it again (update kit). -->
         <receiver android:name=".core.update.UpdatedReceiver" android:exported="false">
             <intent-filter>
