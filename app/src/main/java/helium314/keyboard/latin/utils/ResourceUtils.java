@@ -75,6 +75,15 @@ public final class ResourceUtils {
         return height + Math.round(8f * res.getDisplayMetrics().density);
     }
 
+    /**
+     * Keyboard: a tool's slot, a square of the bar's height (FlorisBoard's QuickActionButton, aspectRatio(1f) in a bar-high
+     * row); its circle stays getStripButtonSize, centred in it
+     * https://github.com/florisboard/florisboard/blob/d92cf48825ef2d751c751b7f1838af9f87603ffb/app/src/main/kotlin/dev/patrickgold/florisboard/ime/smartbar/quickaction/QuickActionButton.kt#QuickActionButton
+     */
+    public static int getStripButtonSlot(final Resources res) {
+        return getSuggestionStripHeight(res);
+    }
+
     /** Keyboard: the round tool button of our bar, the bar's height less its padding twice, at most 40 dp (GlassKeyDrawable). */
     public static int getStripButtonSize(final Resources res) {
         final float density = res.getDisplayMetrics().density;

@@ -28,6 +28,8 @@ import helium314.keyboard.latin.dictation.VoiceMissingView
 import helium314.keyboard.latin.dictionary.Dictionary
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.suggestions.SuggestionStripView
+import helium314.keyboard.latin.utils.ResourceUtils
+import helium314.keyboard.latin.utils.ToolbarKey
 import helium314.keyboard.latin.utils.prefs
 import org.junit.Assert.assertEquals
 import org.junit.After
@@ -210,6 +212,17 @@ class KeyboardScreenshotTest : ScreenshotBase() {
     fun voiceMissing() = captureMultiDevice("keyboard_voice_missing", window = true, interact = {
         inputView!!.findViewById<SuggestionStripView>(R.id.suggestion_strip_view).showMessage(VoiceMissingView(latinIME) {})
     }) { Keyboard() }
+
+    // The mic's slot is the bar's height (ResourceUtils.getStripButtonSlot), its circle staying getStripButtonSize
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/test/java/helium314/keyboard/InputTest.kt#InputTest
+    @Test
+    fun micSlotIsAsHighAsTheBar() {
+        val wrapper = makeInputView().findViewById<android.widget.LinearLayout>(R.id.suggestions_strip_wrapper)
+        val mic = (0 until wrapper.childCount).map { wrapper.getChildAt(it) }.first { it.tag == ToolbarKey.VOICE }
+        val height = ResourceUtils.getSuggestionStripHeight(latinIME.resources)
+        assertEquals(height, mic.layoutParams.width)
+        assertEquals(height, ResourceUtils.getStripButtonSlot(latinIME.resources))
+    }
 
     // InputLogicTest's setText: a new field of the given type, the service told as Android tells it
     // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/test/java/helium314/keyboard/InputTest.kt#InputTest

@@ -138,7 +138,13 @@ class ClipboardHistoryView @JvmOverloads constructor(
             val settingsValues = Settings.getValues()
             val keyboardWidth = ResourceUtils.getKeyboardWidth(context, settingsValues)
             val keyGap = resources.getFraction(R.fraction.config_key_horizontal_gap_holo, keyboardWidth, keyboardWidth) * settingsValues.mKeyGapScale
-            toolbarKeyLayoutParams.marginEnd = (keyGap / 2).toInt()
+            // the slot is a square of the bar's height, the circle centred in it (ResourceUtils.getStripButtonSlot,
+            // https://github.com/florisboard/florisboard/blob/d92cf48825ef2d751c751b7f1838af9f87603ffb/app/src/main/kotlin/dev/patrickgold/florisboard/ime/smartbar/quickaction/QuickActionButton.kt#QuickActionButton),
+            // the margin computed as SuggestionStripView's init computes outerMargin
+            val sidePadding = resources.getFraction(R.fraction.config_keyboard_left_padding, keyboardWidth, keyboardWidth) * settingsValues.mSidePaddingScale
+            val slot = ResourceUtils.getStripButtonSlot(resources)
+            toolbarKeyLayoutParams.width = slot
+            toolbarKeyLayoutParams.marginEnd = (sidePadding + keyGap / 2).toInt() - (slot - ResourceUtils.getStripButtonSize(resources)) / 2
         }
         toolbarKeys.forEach {
             it.layoutParams = toolbarKeyLayoutParams

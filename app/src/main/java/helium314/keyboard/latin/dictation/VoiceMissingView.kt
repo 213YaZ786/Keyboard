@@ -25,7 +25,7 @@ import helium314.keyboard.latin.utils.dpToPx
  * to the bar as HeliBoard gives it an inline autofill view, SuggestionStripView.setExternalSuggestionView(view, true)
  * (with its close button), as LatinIME.onInlineSuggestionsResponse does
  * https://github.com/HeliBorg/HeliBoard/blob/main/app/src/main/java/helium314/keyboard/latin/LatinIME.java
- * Layout: a horizontal LinearLayout, the line taking the room the button leaves (weight 1), both centred
+ * Layout: a horizontal LinearLayout, the button alone, centred (the button's words say it; the bar's tools are hidden)
  * https://developer.android.com/reference/android/widget/LinearLayout
  * The button is a TextView with a glass capsule behind it (GlassKeyDrawable.forStripButton, the Kind.FUNCTIONAL look
  * of the mic and the tools, in Shape.PILL), its height a minimum (View.setMinimumHeight) so a larger font or a longer translation grows
@@ -37,18 +37,8 @@ class VoiceMissingView(context: Context, private val onInstall: () -> Unit) : Li
         val colors = Settings.getValues().mColors
         val textColor = colors.get(ColorType.KEY_TEXT)
         orientation = HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
+        gravity = Gravity.CENTER // the lone capsule centred in the bar's space, away from the edge
         layoutParams = LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-
-        val line = TextView(context, null, R.attr.suggestionWordStyle).apply {
-            setText(R.string.dictation_voice_missing)
-            setTextColor(textColor)
-            gravity = Gravity.CENTER
-            maxLines = 2
-            ellipsize = TextUtils.TruncateAt.END
-            layoutParams = LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        addView(line)
 
         val button = TextView(context, null, R.attr.suggestionWordStyle).apply {
             setText(R.string.dictation_voice_install)

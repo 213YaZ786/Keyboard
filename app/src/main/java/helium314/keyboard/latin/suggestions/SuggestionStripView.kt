@@ -170,7 +170,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         toolbarExpandKey.layoutParams.width = toolbarHeight // we want it square
         if (ownLayout) { // Keyboard: as big as the other tools, so its glass circle is
             toolbarExpandKey.layoutParams.height = ViewGroup.LayoutParams.MATCH_PARENT
-            toolbarExpandKey.layoutParams.width = ResourceUtils.getStripButtonSize(resources)
+            toolbarExpandKey.layoutParams.width = ResourceUtils.getStripButtonSlot(resources)
         }
         colors.setBackground(toolbarExpandKey, ColorType.STRIP_BACKGROUND) // necessary because background is re-used for defaultToolbarBackground
         if (isGlass) toolbarExpandKey.background = GlassKeyDrawable.forStripButton(context, colors, toolbarExpandKey, bare = true) // Keyboard: the grid alone, glass under the finger
@@ -250,9 +250,12 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             .apply { marginStart = outerMargin })
         if (!withVoiceKey) return
         val mic = createToolbarKey(context, ToolbarKey.VOICE)
-        // The voice key's slot: the round button's size (its circle centred in the slot), at the keys' margin from the edge
-        mic.layoutParams = LinearLayout.LayoutParams(ResourceUtils.getStripButtonSize(resources), LayoutParams.MATCH_PARENT)
-            .apply { marginEnd = outerMargin }
+        // The voice key's slot: a square of the bar's height (ResourceUtils.getStripButtonSlot, QuickActionButton's aspectRatio(1f)
+        // https://github.com/florisboard/florisboard/blob/d92cf48825ef2d751c751b7f1838af9f87603ffb/app/src/main/kotlin/dev/patrickgold/florisboard/ime/smartbar/quickaction/QuickActionButton.kt#QuickActionButton),
+        // its circle centred in it, so the margin loses half of what the slot gains
+        val slot = ResourceUtils.getStripButtonSlot(resources)
+        mic.layoutParams = LinearLayout.LayoutParams(slot, LayoutParams.MATCH_PARENT)
+            .apply { marginEnd = outerMargin - (slot - ResourceUtils.getStripButtonSize(resources)) / 2 }
         setupKey(mic, colors)
         (mic.layoutParams as LinearLayout.LayoutParams).weight = 0f // setupKey gives the tools a share of the row
         // Glass: on the functional keys' ground (Kind.FUNCTIONAL, the ?123 key's tint, darker than the accent) and their icon
@@ -380,6 +383,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     fun showMessage(view: View) {
         setExternalSuggestionView(view, true)
         isShowingMessage = true
+        pinnedKeys.isVisible = false // no tools beside the message; clear() brings them back
     }
 
     var isShowingMessage = false
@@ -680,7 +684,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     private fun clear() {
-        isShowingMessage = false // Keyboard: see showMessage
+        if (isShowingMessage) pinnedKeys.isVisible = !toolbarContainer.isVisible // Keyboard: see showMessage
+        isShowingMessage = false
         removeCallbacks(savedWordEnd)
         suggestionsStrip.removeAllViews()
         if (DEBUG_SUGGESTIONS) removeAllDebugInfoViews()
