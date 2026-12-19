@@ -1265,7 +1265,8 @@ public class LatinIME extends InputMethodService implements
             return;
         }
         final int stripHeight = mKeyboardSwitcher.isShowingStripContainer() ? mKeyboardSwitcher.getStripContainer().getHeight() : 0;
-        int visibleTopY = inputHeight - visibleKeyboardView.getHeight() - stripHeight;
+        // the keyboard's height counts only when it shows, https://raw.githubusercontent.com/HeliBorg/HeliBoard/e926aeba539da088a065a5741d65b29bcd4784cd/app/src/main/java/helium314/keyboard/latin/LatinIME.java#onComputeInsets
+        int visibleTopY = inputHeight - (visibleKeyboardView.isShown() ? visibleKeyboardView.getHeight() : 0) - stripHeight;
         if (Settings.getValues().mIsFloatingKeyboard)
             visibleTopY = getResources().getDisplayMetrics().heightPixels;
 

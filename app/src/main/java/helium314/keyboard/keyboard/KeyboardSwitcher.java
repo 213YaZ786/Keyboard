@@ -247,7 +247,9 @@ public final class KeyboardSwitcher {
         // @see #getVisibleKeyboardView() and
         // @see LatinIME#onComputeInset(android.inputmethodservice.InputMethodService.Insets)
         mMainKeyboardFrame.setVisibility(visibility);
-        mKeyboardViewWrapper.setVisibility(Settings.getInstance().readShowToolbarOnly() ? View.GONE : View.VISIBLE);
+        // https://raw.githubusercontent.com/HeliBorg/HeliBoard/e926aeba539da088a065a5741d65b29bcd4784cd/app/src/main/java/helium314/keyboard/keyboard/KeyboardSwitcher.kt#setMainKeyboardFrame
+        mKeyboardViewWrapper.setVisibility(Settings.getInstance().readShowToolbarOnly()
+                && toggleState == KeyboardSwitchState.OTHER ? View.GONE : View.VISIBLE);
         mEmojiPalettesView.setVisibility(View.GONE);
         mEmojiPalettesView.stopEmojiPalettes();
         mEmojiTabStripView.setVisibility(View.GONE);
@@ -283,10 +285,13 @@ public final class KeyboardSwitcher {
     }
 
     public KeyboardSwitchState getKeyboardSwitchState() {
+        // hidden only when the strip container is hidden too, as
+        // https://raw.githubusercontent.com/HeliBorg/HeliBoard/e926aeba539da088a065a5741d65b29bcd4784cd/app/src/main/java/helium314/keyboard/keyboard/KeyboardSwitcher.kt#keyboardSwitchState
         boolean hidden = !isShowingEmojiPalettes() && !isShowingClipboardHistory()
                 && (mKeyboardLayoutSet == null
                 || mKeyboardView == null
-                || !mKeyboardView.isShown());
+                || !mKeyboardView.isShown())
+                && !(mStripContainer != null && mStripContainer.isShown());
         if (hidden) {
             return KeyboardSwitchState.HIDDEN;
         } else if (isShowingEmojiPalettes()) {
@@ -303,8 +308,11 @@ public final class KeyboardSwitcher {
         KeyboardSwitchState currentState = getKeyboardSwitchState();
         Log.w(TAG, "onToggleKeyboard() : Current = " + currentState + " : Toggle = " + toggleState);
         if (currentState == toggleState) {
-            mLatinIME.stopShowingInputView();
-            mLatinIME.hideWindow();
+            // the window stays with the toolbar alone, https://raw.githubusercontent.com/HeliBorg/HeliBoard/e926aeba539da088a065a5741d65b29bcd4784cd/app/src/main/java/helium314/keyboard/keyboard/KeyboardSwitcher.kt#onToggleKeyboard
+            if (!Settings.getInstance().readShowToolbarOnly()) {
+                mLatinIME.stopShowingInputView();
+                mLatinIME.hideWindow();
+            }
             resetKeyboardStateToAlphabet();
         } else {
             mLatinIME.startShowingInputView(true);
@@ -684,6 +692,8 @@ public final class KeyboardSwitcher {
             if (DEBUG_ACTION) {
                 Log.d(TAG, "setEmojiKeyboard");
             }
+            // https://raw.githubusercontent.com/HeliBorg/HeliBoard/e926aeba539da088a065a5741d65b29bcd4784cd/app/src/main/java/helium314/keyboard/keyboard/KeyboardSwitcher.kt#setEmojiKeyboard
+            mKeyboardViewWrapper.setVisibility(View.VISIBLE);
             mMainKeyboardFrame.setVisibility(View.VISIBLE);
             // The visibility of {@link #mKeyboardView} must be aligned with {@link #MainKeyboardFrame}.
             // @see #getVisibleKeyboardView() and
@@ -705,6 +715,8 @@ public final class KeyboardSwitcher {
             if (DEBUG_ACTION) {
                 Log.d(TAG, "setClipboardKeyboard");
             }
+            // https://raw.githubusercontent.com/HeliBorg/HeliBoard/e926aeba539da088a065a5741d65b29bcd4784cd/app/src/main/java/helium314/keyboard/keyboard/KeyboardSwitcher.kt#setClipboardKeyboard
+            mKeyboardViewWrapper.setVisibility(View.VISIBLE);
             mMainKeyboardFrame.setVisibility(View.VISIBLE);
             // The visibility of {@link #mKeyboardView} must be aligned with {@link #MainKeyboardFrame}.
             // @see #getVisibleKeyboardView() and
