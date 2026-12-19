@@ -58,6 +58,6 @@ fun RoundAction(icon: ImageVector, label: String, tint: Color? = null, onClick: 
             }
         }
         Spacer(Modifier.height(6.dp))
-        Text(label, style = MaterialTheme.typography.labelMedium)
+        Text(label, style = MaterialTheme.typography.labelLarge)
     }
 }
