@@ -2,6 +2,17 @@
 package helium314.keyboard.screenshot
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import helium314.keyboard.latin.ui.component.FloatingAction
+import helium314.keyboard.latin.ui.component.FloatingPane
+import helium314.keyboard.latin.ui.component.SearchPill
+import helium314.keyboard.latin.ui.component.ZoneSurface
+import helium314.keyboard.latin.ui.component.segmentedShape
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.layout.BoxWithConstraints

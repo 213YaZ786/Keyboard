@@ -2,7 +2,16 @@
 package helium314.keyboard.settings
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.animation.expandIn
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -192,6 +201,15 @@ fun SettingsPage(scrollState: ScrollState = LocalPageScroll.current ?: rememberS
     }
 }
 
+// Material's SearchBar swaps the bar and its field with these two fades (MotionTokens DurationShort2 = 100 ms, delay
+// DurationShort1 = 50 ms, EasingStandardAccelerate (0.3, 0, 1, 1) in; 100 ms, EasingStandardDecelerate (0, 0, 0, 1) out).
+// https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/SearchBar.kt#AnimationForContentFadeInSpec
+private val AnimationForContentFadeInSpec: FiniteAnimationSpec<Float> =
+    tween(durationMillis = 100, delayMillis = 50, easing = CubicBezierEasing(0.3f, 0.0f, 1.0f, 1.0f))
+// https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/SearchBar.kt#AnimationForContentFadeOutSpec
+private val AnimationForContentFadeOutSpec: FiniteAnimationSpec<Float> =
+    tween(durationMillis = 100, easing = CubicBezierEasing(0.0f, 0.0f, 0.0f, 1.0f))
+
 @Composable
 fun <T: Any?> SearchScreen(
     onClickBack: () -> Unit,
@@ -237,27 +255,47 @@ fun <T: Any?> SearchScreen(
                         if (icon == null) FloatingAction(AppIcons.Search, searchLabel, { setShowSearch(!showSearch) })
                         else icon()
                     }
-                    if (menu == null)
-                        FloatingTop(title = null, center = { TitleChip(title) }, leading = back, trailing = action)
-                    else
-                        TopWithMenu(title = { TitleChip(title) }, leading = back, action = action, menu = menu)
-                    // the search field, once opened, takes the keyboard at once
-                    // Material's roles, https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/MotionScheme.kt
-                    AnimatedVisibility(
-                        visible = showSearch,
-                        modifier = Modifier.fillMaxWidth(),
-                        enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + expandIn(MaterialTheme.motionScheme.defaultSpatialSpec()),
-                        exit = fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()) + shrinkOut(MaterialTheme.motionScheme.defaultSpatialSpec()),
+                    // The search field takes the title's place, as AppBarWithSearch's field takes the bar's: the chip and
+                    // the pill cross-fade in the centre slot, the back action stays, the closing one is the pill's cross.
+                    // https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/SearchBar.kt#AppBarWithSearch
+                    val center: @Composable () -> Unit = {
+                        // https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/SearchBar.kt#AnimationForContentFadeInSpec
+                        AnimatedContent(
+                            targetState = showSearch,
+                            modifier = Modifier.fillMaxWidth(),
+                            // no size animation: the header keeps its height, only the fades run
+                            transitionSpec = {
+                                (fadeIn(AnimationForContentFadeInSpec) togetherWith fadeOut(AnimationForContentFadeOutSpec)).using(null)
+                            },
+                            contentAlignment = Alignment.Center,
+                            label = "searchHeader"
+                        ) { open ->
+                            if (open)
+                                SearchPill(
+                                    value = searchText.text,
+                                    onChange = { searchText = TextFieldValue(it) },
+                                    hint = stringResource(R.string.search_field_placeholder),
+                                    modifier = Modifier.fillMaxWidth(),
+                                    floating = true,
+                                    autoFocus = true,
+                                    onClose = { setShowSearch(false) }
+                                )
+                            else TitleChip(title)
+                        }
+                    }
+                    // The header keeps the closed header's height while the field is open (a minimum only), so the page
+                    // under it does not move while the query is empty.
+                    var closedHeight by remember { mutableIntStateOf(0) }
+                    val density = LocalDensity.current
+                    Box(
+                        Modifier
+                            .heightIn(min = if (showSearch) with(density) { closedHeight.toDp() } else 0.dp)
+                            .onSizeChanged { if (!showSearch) closedHeight = it.height }
                     ) {
-                        SearchPill(
-                            value = searchText.text,
-                            onChange = { searchText = TextFieldValue(it) },
-                            hint = stringResource(R.string.search_field_placeholder),
-                            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-                            floating = true,
-                            autoFocus = true,
-                            onClose = { setShowSearch(false) }
-                        )
+                        if (menu == null)
+                            FloatingTop(title = null, center = center, leading = back, trailing = if (showSearch) null else action)
+                        else
+                            TopWithMenu(center = center, leading = back, action = action, menu = menu, open = showSearch)
                     }
                 }
             ) { padding ->
@@ -315,10 +353,14 @@ fun <T: Any?> SearchScreen(
  */
 @Composable
 private fun TitleChip(title: @Composable () -> Unit) {
+    // The chip as tall as the field that takes its place, as AppBarWithSearch's bar keeps the input field's height
+    // https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/SearchBar.kt#AppBarWithSearch
     FloatingPane(shape = CircleShape) {
         // Every title in the accent (the user, 2026-10-31), as Modules' SettingsSectionTitle and TitlePill.
         CompositionLocalProvider(LocalTextStyle provides MaterialTheme.typography.titleMedium.copy(color = MaterialTheme.colorScheme.primary)) {
-            Box(Modifier.padding(horizontal = 18.dp, vertical = 10.dp)) { title() }
+            // SearchPill's field height: bodyLarge's line height plus its vertical padding, 14 dp twice (its decorationBox)
+            val fieldHeight = with(LocalDensity.current) { MaterialTheme.typography.bodyLarge.lineHeight.toDp() } + 28.dp
+            Box(Modifier.heightIn(min = fieldHeight).padding(horizontal = 18.dp, vertical = 10.dp), contentAlignment = Alignment.Center) { title() }
         }
     }
 }
@@ -330,10 +372,11 @@ private fun TitleChip(title: @Composable () -> Unit) {
  */
 @Composable
 private fun TopWithMenu(
-    title: @Composable () -> Unit,
+    center: @Composable () -> Unit,
     leading: @Composable () -> Unit,
     action: @Composable () -> Unit,
-    menu: List<Pair<String, () -> Unit>>
+    menu: List<Pair<String, () -> Unit>>,
+    open: Boolean // the search field is open: it takes the centre and the actions are not drawn
 ) {
     val side = TopActionSize * 2 + 8.dp
     Row(
@@ -341,10 +384,10 @@ private fun TopWithMenu(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.width(side).height(TopActionSize), contentAlignment = Alignment.CenterStart) { leading() }
-        Box(Modifier.weight(1f).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) { title() }
+        Box(Modifier.weight(1f).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) { center() }
         Row(Modifier.width(side), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
-            action()
-            Box {
+            if (!open) action()
+            if (!open) Box {
                 var showMenu by remember { mutableStateOf(false) }
                 FloatingAction(AppIcons.More, stringResource(R.string.more_options), { showMenu = true })
                 // Keyboard: the kit's GlassMenu, composed in the anchor's Box as Material's DropdownMenu sits in its anchor's
