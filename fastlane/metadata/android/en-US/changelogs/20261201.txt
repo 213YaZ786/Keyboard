@@ -1,0 +1,14 @@
+New
+- Settings as tiles, with a Left-handed setting.
+- Long press a copied item to pin it, delete it or show it as a QR code.
+- Emoji search in all your keyboard languages.
+- A clearer gesture data review page.
+
+Fixes
+- Text and icons readable on every theme style.
+- Titles no longer cut with large text.
+- Dictation says why it stopped.
+- Two flag letters make one emoji.
+
+Security
+- The keyboard's screens accept only the requests they are made for.

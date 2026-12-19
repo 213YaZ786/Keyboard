@@ -2,6 +2,25 @@
 
 Keyboard for Android, a fork of [HeliBoard](https://github.com/HeliBorg/HeliBoard).
 
+## Install
+
+Download the APK from [Releases](https://github.com/213YaZ786/Keyboard/releases),
+install it, then turn Keyboard on in Android's keyboard settings when its
+guide asks. Android 12 or newer.
+
+## Privacy
+
+What you type stays on your phone. The only connections are a dictionary
+you choose to download (codeberg.org) and the check for a new version on
+GitHub; the Network switch in Settings turns both off. A copied password
+leaves the clipboard history after 20 seconds.
+
+Permissions: the microphone for dictation, asked the first time you use
+it; your contacts' names as suggestions, only once you turn that on;
+Android's personal dictionary; vibration; notifications and installing
+packages for its updates; starting at boot to keep its settings in line;
+our Language app's translation and our Store's door, signed by us.
+
 ## Credits
 
 - [HeliBoard](https://github.com/HeliBorg/HeliBoard) (GPL-3.0), itself based on
@@ -11,7 +30,11 @@ Keyboard for Android, a fork of [HeliBoard](https://github.com/HeliBorg/HeliBoar
 - [KeyboardKit](https://github.com/KeyboardKit/KeyboardKit) 9.9.1 (MIT): the
   callouts and the suggestion bar.
 - [FlorisBoard](https://github.com/florisboard/florisboard) (Apache-2.0): the
-  clipboard layout and the glide typing classifier.
+  clipboard layout, a clip's menu and the glide typing classifier.
+- [ZXing](https://github.com/zxing/zxing) 3.5.4 (Apache-2.0): a clip shown as a
+  QR code.
+- [Material Symbols](https://github.com/google/material-design-icons)
+  (Apache-2.0): the icons.
 - [Scribe-Android](https://github.com/scribe-org/Scribe-Android) (GPL-3.0): the
   CMake build of the dictionary engine.
 - [Translator](https://github.com/DavidVentura/offline-translator) (GPL-3.0): the
