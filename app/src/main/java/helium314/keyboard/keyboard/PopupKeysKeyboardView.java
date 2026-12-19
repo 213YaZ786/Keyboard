@@ -34,7 +34,7 @@ import helium314.keyboard.latin.common.Colors;
 import helium314.keyboard.latin.common.Constants;
 import helium314.keyboard.latin.common.CoordinateUtils;
 import helium314.keyboard.latin.settings.Settings;
-import helium314.keyboard.latin.utils.ColorUtilKt;
+import helium314.keyboard.latin.common.ColorsKt;
 import kotlin.Unit;
 import kotlin.jvm.functions.Function1;
 
@@ -127,7 +127,7 @@ public class PopupKeysKeyboardView extends KeyboardView implements PopupKeysPane
             final Colors colors = Settings.getValues().mColors;
             if (mCallout == null) {
                 mCallout = new GlassActionCalloutDrawable(GlassKeyDrawable.Companion.lookFor(getContext(),
-                        ColorUtilKt.isDarkColor(colors.get(ColorType.MAIN_BACKGROUND))), getContext());
+                        ColorsKt.prefersDarkGlass(colors.get(ColorType.MAIN_BACKGROUND))), getContext());
             }
             mCalloutSelectedText = GlassCalloutItemDrawable.selectedTextColor(getContext(), colors);
             setBackground(mCallout);

@@ -22,6 +22,9 @@ import androidx.core.graphics.BlendModeCompat
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.drawable.DrawableCompat
 import androidx.core.graphics.drawable.toBitmap
+import com.materialkolor.contrast.Contrast
+import com.materialkolor.hct.Hct
+import helium314.keyboard.keyboard.KeyboardTheme.Companion.STYLE_ROUNDED
 import helium314.keyboard.keyboard.KeyboardTheme.Companion.STYLE_GLASS
 import helium314.keyboard.keyboard.KeyboardTheme.Companion.STYLE_HOLO
 import helium314.keyboard.keyboard.internal.GlassCalloutItemDrawable
@@ -47,6 +50,121 @@ import helium314.keyboard.latin.utils.prefs
 // colour), at Material's high emphasis text opacity, 87 % (https://m2.material.io/design/color/text-legibility.html#legibility-standards);
 // the colour's alpha is where MainKeyboardView's fade-out of the language name ends (mLanguageOnSpacebarFinalAlpha)
 private const val GLASS_SPACE_BAR_TEXT_ALPHA = 222
+
+// Keyboard: the library's DynamicColor tone rules are internal, so they come over here.
+// not ported: fromPalette, fromArgb, getInitialToneFromBackground, Builder (platform: the keyboard builds no DynamicColor)
+// not ported: ensureTextColorsGenerated (platform: Swatch caches its colours, a theme computes them once)
+// https://raw.githubusercontent.com/material-foundation/material-color-utilities/main/java/dynamiccolor/DynamicColor.java#tonePrefersLightForeground
+fun tonePrefersLightForeground(tone: Double) = Math.round(tone) < 60
+
+// https://raw.githubusercontent.com/material-foundation/material-color-utilities/main/java/dynamiccolor/DynamicColor.java#toneAllowsLightForeground
+fun toneAllowsLightForeground(tone: Double) = Math.round(tone) <= 49
+
+// https://raw.githubusercontent.com/material-foundation/material-color-utilities/main/java/dynamiccolor/DynamicColor.java#enableLightForeground
+fun enableLightForeground(tone: Double): Double {
+    if (tonePrefersLightForeground(tone) && !toneAllowsLightForeground(tone)) return 49.0
+    return tone
+}
+
+// https://raw.githubusercontent.com/material-foundation/material-color-utilities/main/java/dynamiccolor/DynamicColor.java#foregroundTone
+fun foregroundTone(bgTone: Double, ratio: Double): Double {
+    val lighterTone = Contrast.lighterUnsafe(bgTone, ratio)
+    val darkerTone = Contrast.darkerUnsafe(bgTone, ratio)
+    val lighterRatio = Contrast.ratioOfTones(lighterTone, bgTone)
+    val darkerRatio = Contrast.ratioOfTones(darkerTone, bgTone)
+    val preferLighter = tonePrefersLightForeground(bgTone)
+    if (preferLighter) {
+        // "Neglible difference" handles an edge case where the initial contrast ratio is high
+        val negligibleDifference = Math.abs(lighterRatio - darkerRatio) < 0.1 && lighterRatio < ratio && darkerRatio < ratio
+        return if (lighterRatio >= ratio || lighterRatio >= darkerRatio || negligibleDifference) lighterTone else darkerTone
+    }
+    return if (darkerRatio >= ratio || darkerRatio >= lighterRatio) darkerTone else lighterTone
+}
+
+/** Keyboard: the glass is the dark one when the background's tone prefers a light foreground (DynamicColor#tonePrefersLightForeground). */
+fun prefersDarkGlass(@ColorInt background: Int) =
+    android.R.color.transparent == background || tonePrefersLightForeground(Hct.fromInt(background).tone)
+
+/** [color] at [tone], its hue, chroma and alpha kept (Hct.from, as DynamicColor's tone functions return tones). */
+@ColorInt
+private fun atTone(@ColorInt color: Int, tone: Double): Int {
+    val hct = Hct.fromInt(color)
+    return ColorUtils.setAlphaComponent(Hct.from(hct.hue, hct.chroma, tone).toInt(), Color.alpha(color))
+}
+
+/**
+ * Keyboard: a [text] and its [fill] (over [ground]) readable at [ratio]: untouched when they are. Else, when the fill
+ * prefers a light foreground and the text is lighter than it, the fill goes down to T49 (DynamicColor#enableLightForeground) if
+ * [moveFill] allows; the text's tone then moves to DynamicColor#foregroundTone where it still fails; hue and chroma kept.
+ */
+private fun readablePair(@ColorInt fill: Int, @ColorInt text: Int, ratio: Double, @ColorInt ground: Int, moveFill: Boolean, moveText: Boolean = true): Pair<Int, Int> {
+    fun contrast(f: Int, t: Int) = ColorUtils.calculateContrast(ColorUtils.setAlphaComponent(t, 255), ColorUtils.compositeColors(f, ground))
+    if (contrast(fill, text) >= ratio) return Pair(fill, text)
+    var newFill = fill
+    val fillTone = Hct.fromInt(ColorUtils.compositeColors(fill, ground)).tone
+    if (moveFill && Color.alpha(fill) == 255 && tonePrefersLightForeground(fillTone) && Hct.fromInt(text).tone > fillTone)
+        newFill = atTone(fill, enableLightForeground(fillTone))
+    if (contrast(newFill, text) >= ratio) return Pair(newFill, text)
+    if (!moveText && moveFill && Color.alpha(fill) == 255) {
+        // the text stays (another fill needs it): the fill's tone goes to the one Contrast gives against the text's
+        val textTone = Hct.fromInt(text).tone
+        val tone = if (textTone > fillTone) Contrast.darker(textTone, ratio) else Contrast.lighter(textTone, ratio)
+        if (tone != null) return Pair(atTone(fill, tone), text)
+    }
+    val newTone = Hct.fromInt(ColorUtils.compositeColors(newFill, ground)).tone
+    return Pair(newFill, atTone(text, foregroundTone(newTone, ratio)))
+}
+
+/**
+ * Keyboard: the icon on the action key, white when it reaches 3:1 on [fill], as Palette's Swatch chooses its title text colour
+ * (calculateMinimumAlpha of white at MIN_CONTRAST_TITLE_TEXT, -1 meaning it cannot), else the on-colour of [fill]: its hue and
+ * chroma at DynamicColor#foregroundTone for 3.0.
+ * https://raw.githubusercontent.com/androidx/androidx/androidx-main/palette/palette/src/main/java/androidx/palette/graphics/Palette.java#ensureTextColorsGenerated
+ */
+@ColorInt
+private fun actionIconOn(@ColorInt fill: Int, @ColorInt ground: Int): Int {
+    val opaque = ColorUtils.compositeColors(fill, ground)
+    if (ColorUtils.calculateMinimumAlpha(Color.WHITE, opaque, 3.0f) != -1) return Color.WHITE
+    // onPrimaryContainer: tone 30 on a light container, foregroundTone(containerTone, 4.5) where that does not read 4.5:1
+    // https://raw.githubusercontent.com/material-foundation/material-color-utilities/main/java/dynamiccolor/ColorSpec2021.java#onPrimaryContainer
+    val onContainer = atTone(opaque, 30.0)
+    if (ColorUtils.calculateContrast(onContainer, opaque) >= 4.5) return onContainer
+    return atTone(opaque, foregroundTone(Hct.fromInt(opaque).tone, 4.5))
+}
+
+/**
+ * Keyboard: the alpha of the space bar's text, at least [floor] and the least that reaches 4.5:1 on [fill] (Palette's body
+ * text, calculateMinimumAlpha at MIN_CONTRAST_BODY_TEXT); full when it cannot.
+ * https://raw.githubusercontent.com/androidx/androidx/androidx-main/palette/palette/src/main/java/androidx/palette/graphics/Palette.java#ensureTextColorsGenerated
+ */
+private fun spaceBarTextAlpha(@ColorInt text: Int, @ColorInt fill: Int, @ColorInt ground: Int, floor: Int): Int {
+    val minimum = ColorUtils.calculateMinimumAlpha(ColorUtils.setAlphaComponent(text, 255), ColorUtils.compositeColors(fill, ground), 4.5f)
+    return if (minimum == -1) 255 else Math.max(floor, minimum)
+}
+
+/**
+ * Keyboard: each key's fill and its text read 4.5:1 (readablePair), a pair that passes staying as it is; without key borders
+ * the keys lie on the background mRgb, which stays and the text moves. The space bar's text keeps the least alpha that reads
+ * 4.5:1, as Palette's body text (ensureTextColorsGenerated), over foregroundTone's lighter and darker tones.
+ * Returns the key fill, the functional fill, the text, the space bar fill and its text.
+ * not ported: foregroundTone (in Colors.kt#foregroundTone)
+ * https://raw.githubusercontent.com/androidx/androidx/androidx-main/palette/palette/src/main/java/androidx/palette/graphics/Palette.java#ensureTextColorsGenerated
+ */
+private fun ensureTextColorsGenerated(mRgb: Int, borders: Boolean, lightFill: Int, darkFill: Int, bodyTextColor: Int, spaceFill: Int, spaceTextColor: Int): IntArray {
+    var lightBodyAlpha = lightFill
+    var darkBodyAlpha = darkFill
+    var titleTextColor = bodyTextColor
+    // the text moves for the first fill, the second fill then moves to it
+    val lightTitleAlpha = readablePair(if (borders) lightBodyAlpha else mRgb, titleTextColor, 4.5, mRgb, borders)
+    if (borders) lightBodyAlpha = lightTitleAlpha.first
+    titleTextColor = lightTitleAlpha.second
+    val darkTitleAlpha = readablePair(if (borders) darkBodyAlpha else mRgb, titleTextColor, 4.5, mRgb, borders, moveText = !borders)
+    if (borders) darkBodyAlpha = darkTitleAlpha.first
+    titleTextColor = darkTitleAlpha.second
+    val lighterTone = readablePair(spaceFill, ColorUtils.setAlphaComponent(spaceTextColor, 255), 4.5, mRgb, true)
+    val darkerTone = spaceBarTextAlpha(lighterTone.second, lighterTone.first, mRgb, Color.alpha(spaceTextColor))
+    return intArrayOf(lightBodyAlpha, darkBodyAlpha, titleTextColor, lighterTone.first, ColorUtils.setAlphaComponent(lighterTone.second, darkerTone))
+}
 
 interface Colors {
     // these theme parameters should no be in here, but are still used
@@ -79,7 +197,7 @@ interface Colors {
         if (themeStyle == STYLE_GLASS && (color == POPUP_KEYS_BACKGROUND || color == ACTION_KEY_POPUP_KEYS_BACKGROUND))
             return GlassCalloutItemDrawable.forColors(Settings.getCurrentContext(), this) // Keyboard: the items of the action callout have no key under them
         if (themeStyle == STYLE_GLASS)
-            return GlassKeyDrawable.forColorType(Settings.getCurrentContext(), isDarkColor(get(MAIN_BACKGROUND)), color)
+            return GlassKeyDrawable.forColorType(Settings.getCurrentContext(), prefersDarkGlass(get(MAIN_BACKGROUND)), color)
         val drawable = when (color) {
             KEY_BACKGROUND, MORE_SUGGESTIONS_WORD_BACKGROUND, ACTION_KEY_POPUP_KEYS_BACKGROUND, POPUP_KEYS_BACKGROUND ->
                 attr.getDrawable(R.styleable.KeyboardView_keyBackground)
@@ -108,7 +226,7 @@ interface Colors {
      */
     fun setGlassGround(view: View) {
         if (view.background is GlassGroundDrawable) return
-        val look = GlassKeyDrawable.lookFor(view.context, isDarkColor(get(MAIN_BACKGROUND)))
+        val look = GlassKeyDrawable.lookFor(view.context, prefersDarkGlass(get(MAIN_BACKGROUND)))
         if (view.id != R.id.main_keyboard_frame) {
             view.background = GlassGroundDrawable(look)
             return
@@ -143,13 +261,18 @@ interface Colors {
     fun setGlassPanel(view: View, color: ColorType): Boolean {
         if (setGlassStrip(view, color)) return true
         if (themeStyle != STYLE_GLASS || (color != POPUP_KEYS_BACKGROUND && color != MORE_SUGGESTIONS_BACKGROUND)) return false
-        view.background = GlassKeyDrawable.forPanel(view.context, isDarkColor(get(MAIN_BACKGROUND)))
+        view.background = GlassKeyDrawable.forPanel(view.context, prefersDarkGlass(get(MAIN_BACKGROUND)))
         return true
     }
 }
 
 @RequiresApi(Build.VERSION_CODES.S)
-class DynamicColors(context: Context, override val themeStyle: String, override val hasKeyBorders: Boolean, private var keyboardBackground: Drawable? = null) : Colors {
+class DynamicColors(context: Context, override val themeStyle: String, override val hasKeyBorders: Boolean, private var keyboardBackground: Drawable? = null,
+    // Keyboard: Android's palette colours, read as ContextCompat.getColor does
+    // (https://github.com/androidx/androidx/blob/androidx-main/core/core/src/main/java/androidx/core/content/ContextCompat.java#getColor);
+    // ColourContrastTest gives the palettes of each wallpaper style
+    private val systemColor: (Int) -> Int = { ContextCompat.getColor(context, it) }
+) : Colors {
 
     private val isNight = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 
@@ -163,23 +286,28 @@ class DynamicColors(context: Context, override val themeStyle: String, override 
     private val keyHintText = getKeyHintText(context)
     private val spaceBarText = getSpaceBarText(context)
     private val glassSpaceBarText = ColorUtils.setAlphaComponent(keyText, GLASS_SPACE_BAR_TEXT_ALPHA) // Keyboard
+    // Keyboard: white on the action key when it reaches 3:1, else its on-colour (Palette's Swatch title text colour)
+    private val actionKeyIcon = actionIconOn(accent, background)
 
-    private fun getAccent(context: Context) = if (isNight) ContextCompat.getColor(context, android.R.color.system_accent1_100)
-        else ContextCompat.getColor(context, android.R.color.system_accent1_200)
+    private fun getAccent(context: Context) = if (isNight) systemColor(android.R.color.system_accent1_100)
+        else systemColor(android.R.color.system_accent1_200)
     private fun getGesture(context: Context) = if (isNight) accent
-        else ContextCompat.getColor(context, android.R.color.system_accent1_600)
-    private fun getBackground(context: Context) = if (isNight) ContextCompat.getColor(context, android.R.color.system_neutral1_900)
-        else ContextCompat.getColor(context, android.R.color.system_neutral1_50)
-    private fun getKeyBackground(context: Context) = if (isNight) ContextCompat.getColor(context, android.R.color.system_neutral1_800)
-        else  ContextCompat.getColor(context, android.R.color.system_neutral1_0)
-    private fun getFunctionalKey(context: Context) = if (isNight) ContextCompat.getColor(context, android.R.color.system_accent2_300)
-        else ContextCompat.getColor(context, android.R.color.system_accent2_100)
-    private fun getKeyText(context: Context) = if (isNight) ContextCompat.getColor(context, android.R.color.system_neutral1_50)
-        else ContextCompat.getColor(context, android.R.color.system_accent3_900)
+        else systemColor(android.R.color.system_accent1_600)
+    private fun getBackground(context: Context) = if (isNight) systemColor(android.R.color.system_neutral1_900)
+        else systemColor(android.R.color.system_neutral1_50)
+    private fun getKeyBackground(context: Context) = if (isNight) systemColor(android.R.color.system_neutral1_800)
+        else  systemColor(android.R.color.system_neutral1_0)
+    private fun getFunctionalKey(context: Context) = if (isNight) systemColor(android.R.color.system_accent2_300)
+        else systemColor(android.R.color.system_accent2_100)
+    private fun getKeyText(context: Context) = if (isNight) systemColor(android.R.color.system_neutral1_50)
+        else systemColor(android.R.color.system_accent3_900)
     private fun getKeyHintText(context: Context) = if (isNight) keyText
-        else ContextCompat.getColor(context, android.R.color.system_accent3_700)
-    private fun getSpaceBarText(context: Context) = if (isNight) ColorUtils.setAlphaComponent(ContextCompat.getColor(context, android.R.color.system_neutral1_50), 127)
-        else ColorUtils.setAlphaComponent(ContextCompat.getColor(context, android.R.color.system_accent3_700), 127)
+        else systemColor(android.R.color.system_accent3_700)
+    private fun getSpaceBarText(context: Context): Int {
+        val text = if (isNight) systemColor(android.R.color.system_neutral1_50) else systemColor(android.R.color.system_accent3_700)
+        // Keyboard: at least 127, and the least that reads 4.5:1 on the space bar (Palette's body text)
+        return ColorUtils.setAlphaComponent(text, spaceBarTextAlpha(text, getKeyBackground(context), getBackground(context), 127))
+    }
 
     override fun haveColorsChanged(context: Context) =
         accent != getAccent(context)
@@ -334,8 +462,8 @@ class DynamicColors(context: Context, override val themeStyle: String, override 
 
         actionKeyIconColorFilter = when {
             themeStyle == STYLE_HOLO || themeStyle == STYLE_GLASS -> keyTextFilter
-            // the white icon may not have enough contrast, and can't be adjusted by the user
-            isBrightColor(accent) -> colorFilter(Color.DKGRAY)
+            // the white icon may not have enough contrast: the on-colour of the accent then (actionIconOn)
+            actionKeyIcon != Color.WHITE -> colorFilter(actionKeyIcon)
             else -> null
         }
     }
@@ -360,7 +488,7 @@ class DynamicColors(context: Context, override val themeStyle: String, override 
         CLIPBOARD_SUGGESTION_BACKGROUND -> keyBackground
         NAVIGATION_BAR -> navBar
         MORE_SUGGESTIONS_HINT, SUGGESTED_WORD, SUGGESTION_TYPED_WORD, SUGGESTION_VALID_WORD -> adjustedKeyText
-        ACTION_KEY_ICON -> if (themeStyle == STYLE_GLASS) keyText else Color.WHITE // Keyboard: Glass action key is a pale pane by day
+        ACTION_KEY_ICON -> if (themeStyle == STYLE_GLASS) keyText else actionKeyIcon // Keyboard: Glass action key is a pale pane by day
         TOOL_BAR_EXPAND_KEY -> Color.WHITE
     }
 
@@ -440,23 +568,38 @@ class DefaultColors (
     override val hasKeyBorders: Boolean,
     private val accent: Int,
     private val background: Int,
-    private val keyBackground: Int,
-    private val functionalKey: Int,
-    private val spaceBar: Int,
-    private val keyText: Int,
+    keyBackground0: Int,
+    funcKey0: Int,
+    spaceBar0: Int,
+    keyText0: Int,
     private val keyHintText: Int,
-    private val suggestionText: Int = keyText,
-    private val spaceBarText: Int = keyHintText,
+    private val suggestionText: Int = keyText0,
+    spaceBarText0: Int = keyHintText,
     private val gesture: Int = accent,
     private var keyboardBackground: Drawable? = null,
 ) : Colors {
+    // Keyboard (point 22): Rounded and Material read 4.5:1 per pair (ensureTextColorsGenerated, above); Glass has no key fill of
+    // its own, its text reads on the background
+    // the glass's text lies on a surface of its scheme, lighter than its keys when dark, darker when light: the background's hue at T30 or T80
+    private val mRgb = if (themeStyle != STYLE_GLASS) background else atTone(background, if (prefersDarkGlass(background)) 30.0 else 80.0)
+    private val mBodyTextColor = if (themeStyle == STYLE_ROUNDED || themeStyle == STYLE_MATERIAL || themeStyle == STYLE_GLASS)
+        ensureTextColorsGenerated(mRgb, hasKeyBorders && themeStyle != STYLE_GLASS,
+            keyBackground0, funcKey0, keyText0, spaceBar0, spaceBarText0)
+        else intArrayOf(keyBackground0, funcKey0, keyText0, spaceBar0, spaceBarText0)
+    private val keyBackground = mBodyTextColor[0]
+    private val funcKey = mBodyTextColor[1]
+    private val keyText = mBodyTextColor[2]
+    private val spaceBar = mBodyTextColor[3]
+    private val spaceBarText = mBodyTextColor[4]
     private val navBar: Int
     /** brightened or darkened variant of [background], to be used if exact background color would be
      *  bad contrast, e.g. popup keys popup or no border space bar */
     private val adjustedBackground: Int
     /** further brightened or darkened variant of [adjustedBackground] */
     private val doubleAdjustedBackground: Int
-    private val adjustedSuggestionText = brightenOrDarken(suggestionText, true)
+    private val adjustedSuggestionText: Int
+    // white on the action key when it reaches 3:1, else its on-colour (actionIconOn)
+    private val actionKeyIcon = if (themeStyle == STYLE_ROUNDED || themeStyle == STYLE_MATERIAL) actionIconOn(accent, background) else Color.WHITE
     private val glassSpaceBarText = ColorUtils.setAlphaComponent(keyText, GLASS_SPACE_BAR_TEXT_ALPHA) // Keyboard
 
     private val backgroundFilter = colorFilter(background)
@@ -491,6 +634,12 @@ class DefaultColors (
             doubleAdjustedBackground = darken(adjustedBackground)
         }
         adjustedBackgroundStateList = pressedStateList(doubleAdjustedBackground, adjustedBackground)
+        // Keyboard: the suggested word reads 4.5:1 on the strip's colour (readablePair moves the text, not the background)
+        adjustedSuggestionText = brightenOrDarken(suggestionText, true).let {
+            if (themeStyle == STYLE_GLASS) readablePair(mRgb, it, 4.5, mRgb, false).second
+            else if (themeStyle != STYLE_ROUNDED && themeStyle != STYLE_MATERIAL) it
+            else readablePair(if (!hasKeyBorders && themeStyle == STYLE_MATERIAL) adjustedBackground else background, it, 4.5, background, false).second
+        }
 
         val stripBackground: Int
         val pressedStripElementBackground: Int
@@ -522,7 +671,7 @@ class DefaultColors (
             backgroundStateList = pressedStateList(brightenOrDarken(background, true), background)
             keyStateList = if (themeStyle == STYLE_HOLO) pressedStateList(keyBackground, keyBackground)
                 else pressedStateList(brightenOrDarken(keyBackground, true), keyBackground)
-            functionalKeyStateList = pressedStateList(brightenOrDarken(functionalKey, true), functionalKey)
+            functionalKeyStateList = pressedStateList(brightenOrDarken(funcKey, true), funcKey)
             actionKeyStateList = if (themeStyle == STYLE_HOLO) functionalKeyStateList
                 else pressedStateList(brightenOrDarken(accent, true), accent)
             spaceBarStateList = if (themeStyle == STYLE_HOLO) pressedStateList(spaceBar, spaceBar)
@@ -539,8 +688,8 @@ class DefaultColors (
         keyTextFilter = colorFilter(keyText)
         actionKeyIconColorFilter = when {
             themeStyle == STYLE_HOLO || themeStyle == STYLE_GLASS -> keyTextFilter
-            // the white icon may not have enough contrast, and can't be adjusted by the user
-            isBrightColor(accent) -> colorFilter(Color.DKGRAY)
+            // the white icon may not have enough contrast: the on-colour of the accent then (actionIconOn)
+            actionKeyIcon != Color.WHITE -> colorFilter(actionKeyIcon)
             else -> null
         }
     }
@@ -556,7 +705,7 @@ class DefaultColors (
             POPUP_KEY_TEXT, POPUP_KEY_ICON, KEY_PREVIEW_TEXT, EMOJI_SEARCH_TEXT, CLIPBOARD_SUGGESTION_ICON -> keyText
         KEY_HINT_TEXT -> keyHintText
         SPACE_BAR_TEXT -> if (themeStyle == STYLE_GLASS) glassSpaceBarText else spaceBarText // Keyboard
-        FUNCTIONAL_KEY_BACKGROUND, EMOJI_SEARCH_BACKGROUND -> functionalKey
+        FUNCTIONAL_KEY_BACKGROUND, EMOJI_SEARCH_BACKGROUND -> funcKey
         SPACE_BAR_BACKGROUND -> spaceBar
         MORE_SUGGESTIONS_WORD_BACKGROUND, MAIN_BACKGROUND -> background
         KEY_BACKGROUND -> keyBackground
@@ -565,7 +714,7 @@ class DefaultColors (
         NAVIGATION_BAR -> navBar
         SUGGESTION_AUTO_CORRECT, EMOJI_CATEGORY, TOOL_BAR_KEY, TOOL_BAR_EXPAND_KEY, ONE_HANDED_MODE_BUTTON -> suggestionText
         MORE_SUGGESTIONS_HINT, SUGGESTED_WORD, SUGGESTION_TYPED_WORD, SUGGESTION_VALID_WORD -> adjustedSuggestionText
-        ACTION_KEY_ICON -> if (themeStyle == STYLE_GLASS) keyText else Color.WHITE // Keyboard: Glass action key is a pale pane by day
+        ACTION_KEY_ICON -> if (themeStyle == STYLE_GLASS) keyText else actionKeyIcon // Keyboard: Glass action key is a pale pane by day
     }
 
     override fun setColor(drawable: Drawable, color: ColorType) {

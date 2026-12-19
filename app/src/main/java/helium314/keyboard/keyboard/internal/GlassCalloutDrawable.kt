@@ -21,7 +21,7 @@ import helium314.keyboard.latin.common.Colors
 import helium314.keyboard.latin.ui.glass.GlassLook
 import helium314.keyboard.latin.ui.glass.ZONE_AGSL
 import helium314.keyboard.latin.ui.glass.setHalos
-import helium314.keyboard.latin.utils.isDarkColor
+import helium314.keyboard.latin.common.prefersDarkGlass
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
@@ -242,7 +242,7 @@ open class GlassCalloutDrawable(private val look: GlassLook, context: Context) :
         /** The glass for the keyboard's colours, the look of its keys (GlassKeyDrawable.forColorType). */
         @JvmStatic
         fun forColors(context: Context, colors: Colors) =
-            GlassCalloutDrawable(GlassKeyDrawable.lookFor(context, isDarkColor(colors.get(ColorType.MAIN_BACKGROUND))), context)
+            GlassCalloutDrawable(GlassKeyDrawable.lookFor(context, prefersDarkGlass(colors.get(ColorType.MAIN_BACKGROUND))), context)
 
         /**
          * InputCallout.isEnabled: phones only. The tablet is told by its smallest width of 600 dp

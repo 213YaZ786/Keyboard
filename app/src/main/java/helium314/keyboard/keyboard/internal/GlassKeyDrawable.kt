@@ -24,7 +24,7 @@ import androidx.compose.ui.graphics.toArgb
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.latin.common.Colors
-import helium314.keyboard.latin.utils.isDarkColor
+import helium314.keyboard.latin.common.prefersDarkGlass
 import helium314.keyboard.latin.ui.glass.GlassLook
 import helium314.keyboard.latin.ui.glass.ZONE_AGSL
 import helium314.keyboard.latin.ui.glass.glassLookOf
@@ -319,7 +319,7 @@ class GlassKeyDrawable(private val look: GlassLook, private val kind: Kind, cont
          * (FlorisBoard's ime/media/emoji/EmojiPaletteView.kt, https://github.com/florisboard/florisboard), as Gboard's tools.
          */
         fun forStripButton(context: Context, colors: Colors, host: View, accent: Boolean = false, bare: Boolean = false): GlassKeyDrawable =
-            GlassKeyDrawable(lookFor(context, isDarkColor(colors.get(ColorType.MAIN_BACKGROUND))),
+            GlassKeyDrawable(lookFor(context, prefersDarkGlass(colors.get(ColorType.MAIN_BACKGROUND))),
                 if (accent) Kind.ACTION else Kind.FUNCTIONAL, context).also { it.shape = Shape.ROUND; it.host = host; it.onlyPressed = bare }
 
         /**
@@ -327,7 +327,7 @@ class GlassKeyDrawable(private val look: GlassLook, private val kind: Kind, cont
          * corner 4 inside the slot (ToolbarItemStyle.standardAutocorrect, backgroundCornerRadius 4).
          */
         fun forAutocorrect(context: Context, colors: Colors, host: View): GlassKeyDrawable =
-            GlassKeyDrawable(lookFor(context, isDarkColor(colors.get(ColorType.MAIN_BACKGROUND))), Kind.LETTER, context)
+            GlassKeyDrawable(lookFor(context, prefersDarkGlass(colors.get(ColorType.MAIN_BACKGROUND))), Kind.LETTER, context)
                 .also { it.shape = Shape.PILL; it.host = host }
 
         /**
@@ -335,12 +335,12 @@ class GlassKeyDrawable(private val look: GlassLook, private val kind: Kind, cont
          * [host] (https://developer.android.com/reference/android/view/View#setBackground(android.graphics.drawable.Drawable)).
          */
         fun forCard(context: Context, colors: Colors, host: View): GlassKeyDrawable =
-            GlassKeyDrawable(lookFor(context, isDarkColor(colors.get(ColorType.MAIN_BACKGROUND))), Kind.LETTER, context)
+            GlassKeyDrawable(lookFor(context, prefersDarkGlass(colors.get(ColorType.MAIN_BACKGROUND))), Kind.LETTER, context)
                 .also { it.cornerDp = 12f; it.host = host }
 
         /** The background of an emoji key: nothing at rest, a Kind.LETTER glass circle of the key's smaller side when pressed. */
         fun forEmoji(context: Context, colors: Colors): GlassKeyDrawable =
-            GlassKeyDrawable(lookFor(context, isDarkColor(colors.get(ColorType.MAIN_BACKGROUND))), Kind.LETTER, context)
+            GlassKeyDrawable(lookFor(context, prefersDarkGlass(colors.get(ColorType.MAIN_BACKGROUND))), Kind.LETTER, context)
                 .also { it.shape = Shape.CIRCLE; it.onlyPressed = true }
 
         /**
@@ -351,7 +351,7 @@ class GlassKeyDrawable(private val look: GlassLook, private val kind: Kind, cont
          */
         fun tabIconColor(context: Context, colors: Colors, selected: Boolean): Int {
             if (selected) {
-                val dark = isDarkColor(colors.get(ColorType.MAIN_BACKGROUND))
+                val dark = prefersDarkGlass(colors.get(ColorType.MAIN_BACKGROUND))
                 return (if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)).primary.toArgb()
             }
             return Color(colors.get(ColorType.EMOJI_CATEGORY)).copy(alpha = 0.6f).toArgb()
@@ -363,7 +363,7 @@ class GlassKeyDrawable(private val look: GlassLook, private val kind: Kind, cont
          * onSurface; a GradientDrawable of that size (https://developer.android.com/reference/android/graphics/drawable/GradientDrawable#setSize(int,%20int)).
          */
         fun separator(context: Context, colors: Colors): android.graphics.drawable.GradientDrawable {
-            val dark = isDarkColor(colors.get(ColorType.MAIN_BACKGROUND))
+            val dark = prefersDarkGlass(colors.get(ColorType.MAIN_BACKGROUND))
             val scheme = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
             val density = context.resources.displayMetrics.density
             return android.graphics.drawable.GradientDrawable().apply {

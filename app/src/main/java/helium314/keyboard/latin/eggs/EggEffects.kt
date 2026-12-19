@@ -15,7 +15,7 @@ import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.keyboard.internal.KeyLight
 import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.latin.settings.Settings
-import helium314.keyboard.latin.utils.isDarkColor
+import helium314.keyboard.latin.common.prefersDarkGlass
 import nl.dionsegijn.konfetti.core.Angle
 import nl.dionsegijn.konfetti.core.Party
 import nl.dionsegijn.konfetti.core.Position
@@ -94,7 +94,7 @@ object EggEffects {
                 val view = switcher.eggConfettiView ?: return
                 if (!view.isShown || view.isActive()) return
                 fitToKeyboard(view)
-                val dark = isDarkColor(Settings.getValues().mColors.get(ColorType.MAIN_BACKGROUND))
+                val dark = prefersDarkGlass(Settings.getValues().mColors.get(ColorType.MAIN_BACKGROUND))
                 when (egg) {
                     Egg.YAZ_RAIN -> view.start(yazRain(context, dark))
                     Egg.YENNAYER -> view.start(amazighConfetti(dark))

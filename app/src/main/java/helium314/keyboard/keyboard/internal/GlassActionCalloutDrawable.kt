@@ -16,7 +16,7 @@ import androidx.compose.ui.graphics.toArgb
 import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.latin.common.Colors
 import helium314.keyboard.latin.ui.glass.GlassLook
-import helium314.keyboard.latin.utils.isDarkColor
+import helium314.keyboard.latin.common.prefersDarkGlass
 import kotlin.math.min
 
 /**
@@ -155,7 +155,7 @@ class GlassCalloutItemDrawable(private val primary: Int, context: Context) : Dra
         fun selectedTextColor(context: Context, colors: Colors): Int = scheme(context, colors).second
 
         private fun scheme(context: Context, colors: Colors): Pair<Int, Int> {
-            val dark = isDarkColor(colors.get(ColorType.MAIN_BACKGROUND))
+            val dark = prefersDarkGlass(colors.get(ColorType.MAIN_BACKGROUND))
             val scheme = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
             return Pair(scheme.primary.toArgb(), scheme.onPrimary.toArgb())
         }

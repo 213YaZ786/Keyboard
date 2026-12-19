@@ -22,7 +22,7 @@ import helium314.keyboard.keyboard.Key
 import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.latin.common.Colors
 import helium314.keyboard.latin.ui.component.SparkleRipple
-import helium314.keyboard.latin.utils.isDarkColor
+import helium314.keyboard.latin.common.prefersDarkGlass
 import java.util.function.Consumer
 import kotlin.math.hypot
 
@@ -142,7 +142,7 @@ class KeySparkle(private val color: Color, private val sparkle: Color, private v
          */
         @JvmStatic
         fun forColors(context: Context, colors: Colors, onFrame: Consumer<Key>): KeySparkle {
-            val dark = isDarkColor(colors.get(ColorType.MAIN_BACKGROUND))
+            val dark = prefersDarkGlass(colors.get(ColorType.MAIN_BACKGROUND))
             val ink = (if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)).onSurface
             return KeySparkle(ink.copy(alpha = 0.12f), ink.copy(alpha = 0.5f)) { onFrame.accept(it) }
         }
