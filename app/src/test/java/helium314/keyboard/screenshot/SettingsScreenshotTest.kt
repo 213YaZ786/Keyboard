@@ -15,6 +15,7 @@ import helium314.keyboard.latin.ui.component.SetupTile
 import helium314.keyboard.latin.ui.icon.AppIcons
 import helium314.keyboard.settings.SpellCheckerSettingsScreen
 import helium314.keyboard.settings.WelcomeContent
+import helium314.keyboard.settings.WelcomeFrame
 import helium314.keyboard.settings.WelcomeWizard
 import helium314.keyboard.settings.initPreview
 import helium314.keyboard.settings.screens.AboutScreen
@@ -176,15 +177,17 @@ class SettingsScreenshotTest : ScreenshotBase() {
     // The guide once both steps are done, reopened from About: the same tiles, checked, and Done.
     @Test
     fun guideDone() = captureMultiDevice("guide_done", held = true) {
-        WelcomeContent(
-            tiles = listOf(
-                SetupTile(id = "enable", name = "Turn on", title = "Turn on", icon = AppIcons.Keyboard, state = "On",
-                    summary = "", done = true, required = true, onClick = {}),
-                SetupTile(id = "select", name = "Use Keyboard", title = "Use Keyboard", icon = AppIcons.CheckCircle,
-                    state = "Chosen", summary = "", done = true, required = true, onClick = {})
-            ),
-            reopened = true,
-            onStart = {}
-        )
+        WelcomeFrame {
+            WelcomeContent(
+                tiles = listOf(
+                    SetupTile(id = "enable", name = "Turn on", title = "Turn on", icon = AppIcons.Keyboard, state = "On",
+                        summary = "", done = true, required = true, onClick = {}),
+                    SetupTile(id = "select", name = "Use Keyboard", title = "Use Keyboard", icon = AppIcons.CheckCircle,
+                        state = "Chosen", summary = "", done = true, required = true, onClick = {})
+                ),
+                reopened = true,
+                onStart = {}
+            )
+        }
     }
 }

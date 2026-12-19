@@ -127,7 +127,12 @@ private fun DictionaryDetails(dict: File) {
         ExpandButton { showDetails = !showDetails }
     }
     // default animations look better but make the dialog flash, see also MultiSliderPreference
-    AnimatedVisibility(showDetails, enter = fadeIn(), exit = fadeOut()) {
+    // alpha: Material's effects role, https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/MotionScheme.kt
+    AnimatedVisibility(
+        showDetails,
+        enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+        exit = fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()),
+    ) {
         Text(
             header.info(LocalConfiguration.current.locale()),
             style = MaterialTheme.typography.bodyMedium,

@@ -417,10 +417,12 @@ public final class KeyboardSwitcher {
         mFakeToastView.setText(text);
         mFakeToastView.setVisibility(View.VISIBLE);
         mFakeToastView.bringToFront();
-        mFakeToastView.startAnimation(AnimationUtils.loadAnimation(mLatinIME, R.anim.fade_in));
+        // the platform's fade, https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/core/res/res/anim/fade_in.xml
+        mFakeToastView.startAnimation(AnimationUtils.loadAnimation(mLatinIME, android.R.anim.fade_in));
 
         mFakeToastView.postDelayed(() -> {
-            mFakeToastView.startAnimation(AnimationUtils.loadAnimation(mLatinIME, R.anim.fade_out));
+            // https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/core/res/res/anim/fade_out.xml
+            mFakeToastView.startAnimation(AnimationUtils.loadAnimation(mLatinIME, android.R.anim.fade_out));
             mFakeToastView.setVisibility(View.GONE);
         }, timeMillis);
     }

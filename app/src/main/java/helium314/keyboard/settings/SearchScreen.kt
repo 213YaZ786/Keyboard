@@ -3,6 +3,10 @@ package helium314.keyboard.settings
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandIn
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkOut
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -150,7 +154,13 @@ fun SettingsSections(items: List<Any?>, preference: @Composable (Any) -> Unit) {
                 group.forEach {
                     // this only animates appearing prefs
                     // a solution would be using a list(visible to key)
-                    AnimatedVisibility(visible = it != null) {
+                    // Material's roles on AnimatedVisibility's default enter and exit: effects for alpha, spatial for size
+                    // https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/MotionScheme.kt
+                    AnimatedVisibility(
+                        visible = it != null,
+                        enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + expandIn(MaterialTheme.motionScheme.defaultSpatialSpec()),
+                        exit = fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()) + shrinkOut(MaterialTheme.motionScheme.defaultSpatialSpec()),
+                    ) {
                         if (it != null) preference(it)
                     }
                 }
@@ -227,7 +237,13 @@ fun <T: Any?> SearchScreen(
                     else
                         TopWithMenu(title = { TitleChip(title) }, leading = back, action = action, menu = menu)
                     // the search field, once opened, takes the keyboard at once
-                    AnimatedVisibility(visible = showSearch, modifier = Modifier.fillMaxWidth()) {
+                    // Material's roles, https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/MotionScheme.kt
+                    AnimatedVisibility(
+                        visible = showSearch,
+                        modifier = Modifier.fillMaxWidth(),
+                        enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + expandIn(MaterialTheme.motionScheme.defaultSpatialSpec()),
+                        exit = fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()) + shrinkOut(MaterialTheme.motionScheme.defaultSpatialSpec()),
+                    ) {
                         SearchPill(
                             value = searchText.text,
                             onChange = { searchText = TextFieldValue(it) },
@@ -354,7 +370,13 @@ fun ExpandableSearchField(
     LaunchedEffect(expanded) {
         if (expanded) focusRequester.requestFocus()
     }
-    AnimatedVisibility(visible = expanded, modifier = Modifier.fillMaxWidth()) {
+    // Material's roles, https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/MotionScheme.kt
+    AnimatedVisibility(
+        visible = expanded,
+        modifier = Modifier.fillMaxWidth(),
+        enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + expandIn(MaterialTheme.motionScheme.defaultSpatialSpec()),
+        exit = fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()) + shrinkOut(MaterialTheme.motionScheme.defaultSpatialSpec()),
+    ) {
         TextField(
             value = search,
             onValueChange = onSearchChange,

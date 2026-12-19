@@ -7,10 +7,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.core.content.edit
@@ -36,7 +34,7 @@ import org.robolectric.RuntimeEnvironment
  * Ported from Now in Android's screenshot helper
  * https://github.com/android/nowinandroid/blob/main/core/screenshot-testing/src/main/kotlin/com/google/samples/apps/nowinandroid/core/testing/util/ScreenshotHelper.kt#captureMultiDevice
  * (captureMultiDevice over DefaultTestDevices, captureForDevice: the qualifiers set from the device's spec, the content
- * set on the activity in inspection mode, one picture each, DefaultRoborazziOptions), as the suite's apps take it.
+ * set on the activity, one picture each, DefaultRoborazziOptions), as the suite's apps take it.
  * The frame around the page is SettingsActivity's (Theme, then a Box painting the glass ground), rebuilt here; Theme
  * reads Glass effects from the preferences as it does in the app, so the `_plain` pictures set the preference first.
  * not ported: captureMultiTheme and generateDescription (Now in Android's Android theme and dynamic colour pairs: Keyboard
@@ -162,7 +160,7 @@ abstract class ScreenshotBase {
     // not ported: onReceive's other branches (package replaced, boot completed: no picture installs or boots the app).
     private fun localeChanged() = KeyboardLayoutSet.onSystemLocaleChanged()
 
-    // The frame of every picture: SettingsActivity's Theme and glass ground, inspection mode on, and a key per picture so
+    // The frame of every picture: SettingsActivity's Theme and glass ground, and a key per picture so
     // the saved state of one (a section opened, a scroll) does not decide the next.
     private fun draw(plain: Boolean, dark: Boolean, held: Boolean, body: @Composable () -> Unit) {
         glassOff(plain)
@@ -170,12 +168,10 @@ abstract class ScreenshotBase {
         val picture = pictures++
         compose.mainClock.autoAdvance = !held
         compose.activity.setContent {
-            CompositionLocalProvider(LocalInspectionMode provides true) {
-                Theme(dark = dark) {
-                    key(picture) {
-                        Box(Modifier.fillMaxSize().glassGround(LocalGlass.current, MaterialTheme.colorScheme.background)) {
-                            body()
-                        }
+            Theme(dark = dark) {
+                key(picture) {
+                    Box(Modifier.fillMaxSize().glassGround(LocalGlass.current, MaterialTheme.colorScheme.background)) {
+                        body()
                     }
                 }
             }

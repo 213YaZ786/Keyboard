@@ -143,14 +143,25 @@ fun WelcomeWizard(reopened: Boolean, close: () -> Unit) {
         if (ready) SystemBroadcastReceiver.hideAppIconOnceSetUp(ctx)
     }
 
+    // The kit's tiles open no pane of text: a long press does what the tap does.
+    WelcomeFrame { WelcomeContent(steps, reopened, close) }
+}
+
+/**
+ * The frame WelcomeWizard draws the guide in, taken out of its body so the guide's pictures draw through the same
+ * frame: the app's ground, its content colour and the side insets. SetupScreen of FlorisBoard likewise wraps its steps
+ * in one Scaffold frame:
+ * https://github.com/florisboard/florisboard/blob/main/app/src/main/kotlin/dev/patrickgold/florisboard/app/setup/SetupScreen.kt#SetupScreen
+ */
+@Composable
+internal fun WelcomeFrame(content: @Composable () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxSize().glassGround(LocalGlass.current, MaterialTheme.colorScheme.background),
         color = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onBackground
     ) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
-            // The kit's tiles open no pane of text: a long press does what the tap does.
-            WelcomeContent(steps, reopened, close)
+            content()
         }
     }
 }

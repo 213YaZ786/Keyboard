@@ -3,6 +3,10 @@ package helium314.keyboard.settings.screens.gesturedata
 
 import android.graphics.drawable.Drawable
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandIn
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -165,7 +169,12 @@ fun BackgroundGatheringSettings() {
                     QuietButton({ indicatorInfo = !indicatorInfo }) { // Keyboard: glass button
                         Text(stringResource(R.string.gesture_data_background_gathering_indicator))
                     }
-                    AnimatedVisibility(indicatorInfo) {
+                    // Material's roles on the default enter and exit, https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/MotionScheme.kt
+                    AnimatedVisibility(
+                        indicatorInfo,
+                        enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + expandIn(MaterialTheme.motionScheme.defaultSpatialSpec()),
+                        exit = fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()) + shrinkOut(MaterialTheme.motionScheme.defaultSpatialSpec()),
+                    ) {
                         val color = Color("#a00000".toColorInt()) // same as in input_view.xml
                         Column {
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -183,7 +192,11 @@ fun BackgroundGatheringSettings() {
                     QuietButton({ controlInfo = !controlInfo }) { // Keyboard: glass button
                         Text(stringResource(R.string.gesture_data_background_gathering_control))
                     }
-                    AnimatedVisibility(controlInfo) {
+                    AnimatedVisibility(
+                        controlInfo,
+                        enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + expandIn(MaterialTheme.motionScheme.defaultSpatialSpec()),
+                        exit = fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()) + shrinkOut(MaterialTheme.motionScheme.defaultSpatialSpec()),
+                    ) {
                         val text = stringResource(R.string.gesture_data_background_gathering_control_message,
                             stringResource(R.string.gesture_data_background_apps_button),
                             stringResource(R.string.gesture_data_background_excluded_words_button),
@@ -200,7 +213,11 @@ fun BackgroundGatheringSettings() {
                         )
                         Text(stringResource(R.string.gesture_data_review_screen_title))
                     }
-                    AnimatedVisibility(reviewInfo) {
+                    AnimatedVisibility(
+                        reviewInfo,
+                        enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + expandIn(MaterialTheme.motionScheme.defaultSpatialSpec()),
+                        exit = fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()) + shrinkOut(MaterialTheme.motionScheme.defaultSpatialSpec()),
+                    ) {
                         val text = stringResource(
                             R.string.gesture_data_background_gathering_review_message,
                             stringResource(R.string.gesture_data_review_screen_title),

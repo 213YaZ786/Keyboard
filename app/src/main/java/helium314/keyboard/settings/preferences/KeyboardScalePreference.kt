@@ -129,7 +129,12 @@ private fun KeyboardScaleDialog(
                         val forbiddenDimensions = dimensions.filterIndexed { index, _ -> !checked[index] }
                         val visible = variant.split(SPLIT).none { it in forbiddenDimensions }
                         // default animations make the dialog flash (see also DictionaryDialog)
-                        AnimatedVisibility(visible, exit = fadeOut(), enter = fadeIn()) {
+                        // alpha: Material's effects role, https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/MotionScheme.kt
+                        AnimatedVisibility(
+                            visible,
+                            exit = fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()),
+                            enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+                        ) {
                             WithSmallTitle(variant.ifEmpty { stringResource(R.string.button_default) }) {
                                 GlassSlider( // Keyboard: the glass slider of Modules
                                     value = sliderPosition,

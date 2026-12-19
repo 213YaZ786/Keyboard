@@ -143,6 +143,12 @@ class DictationController(private val ime: LatinIME) : KeyboardRecognizer.Listen
         ime.dictationComposing(prefix + text)
     }
 
+    // the level goes to the mic key as setDictating does (LatinIME.setDictating), MicButton.setVolumeLevel
+    // https://raw.githubusercontent.com/Kaljurand/speechutils/master/app/src/main/java/ee/ioc/phon/android/speechutils/view/MicButton.java#setVolumeLevel
+    override fun level(rmsdB: Float) {
+        if (accepting) ime.setDictationLevel(rmsdB)
+    }
+
     override fun committed(text: String) {
         if (!accepting) return
         val lead = if (composing) prefix else if (ime.dictationSpaceBefore() && !startsWithSign(text)) " " else ""

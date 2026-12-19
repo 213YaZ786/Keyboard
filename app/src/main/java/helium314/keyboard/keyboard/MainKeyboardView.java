@@ -77,6 +77,8 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
     private Key mSpaceKey;
     // Stuff to draw language name on spacebar.
     private final int mLanguageOnSpacebarFinalAlpha;
+    // LatinIME's animator, loaded from a resource as there
+    // https://raw.githubusercontent.com/LineageOS/android_packages_inputmethods_LatinIME/lineage-24.2/java/src/com/android/inputmethod/keyboard/MainKeyboardView.java
     private final ObjectAnimator mLanguageOnSpacebarFadeoutAnimator;
     private int mLanguageOnSpacebarFormatType;
     private boolean mHasMultipleEnabledIMEsOrSubtypes;
@@ -91,6 +93,8 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
     private static final float MINIMUM_XSCALE_OF_LANGUAGE_NAME = 0.8f;
 
     // Stuff to draw altCodeWhileTyping keys.
+    // LatinIME's animators, loaded from resources as there
+    // https://raw.githubusercontent.com/LineageOS/android_packages_inputmethods_LatinIME/lineage-24.2/java/src/com/android/inputmethod/keyboard/MainKeyboardView.java
     private final ObjectAnimator mAltCodeKeyWhileTypingFadeoutAnimator;
     private final ObjectAnimator mAltCodeKeyWhileTypingFadeinAnimator;
 
@@ -236,6 +240,8 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         mDrawingPreviewPlacerView.setHardwareAcceleratedDrawingEnabled(enabled);
     }
 
+    // LatinIME's loadObjectAnimator
+    // https://raw.githubusercontent.com/LineageOS/android_packages_inputmethods_LatinIME/lineage-24.2/java/src/com/android/inputmethod/keyboard/MainKeyboardView.java
     private ObjectAnimator loadObjectAnimator(final int resId, final Object target) {
         if (resId == 0) {
             // TODO: Stop returning null.
@@ -720,6 +726,8 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         }
         mLanguageOnSpacebarFormatType = languageOnSpacebarFormatType;
         mHasMultipleEnabledIMEsOrSubtypes = hasMultipleEnabledIMEsOrSubtypes;
+        // LatinIME's language fade on the spacebar
+        // https://raw.githubusercontent.com/LineageOS/android_packages_inputmethods_LatinIME/lineage-24.2/java/src/com/android/inputmethod/keyboard/MainKeyboardView.java
         final ObjectAnimator animator = mLanguageOnSpacebarFadeoutAnimator;
         if (animator == null) {
             mLanguageOnSpacebarFormatType = LanguageOnSpacebarUtils.FORMAT_TYPE_NONE;

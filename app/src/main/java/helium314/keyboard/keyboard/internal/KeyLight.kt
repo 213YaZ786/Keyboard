@@ -36,6 +36,8 @@ class KeyLight(private val onFrame: () -> Unit) {
         this.mode = mode
         width = keyboardWidth.coerceAtLeast(1f)
         progress = 0f
+        // ValueAnimator.ofFloat with a linear interpolator and an end listener: https://developer.android.com/reference/android/animation/ValueAnimator
+        // (the light's own timing, WAVE_MS and TOGETHER_MS, is kept: a wave across the keys, not a Material duration)
         animator = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = if (mode == Mode.WAVE) WAVE_MS else TOGETHER_MS
             interpolator = LinearInterpolator()

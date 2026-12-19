@@ -5,9 +5,6 @@
  */
 package helium314.keyboard.latin.suggestions
 
-import android.animation.ObjectAnimator
-import android.animation.PropertyValuesHolder
-import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
@@ -26,7 +23,6 @@ import android.view.View
 import android.view.View.OnLongClickListener
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityEvent
-import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -43,6 +39,7 @@ import helium314.keyboard.keyboard.internal.GlassKeyDrawable
 import helium314.keyboard.keyboard.internal.KeyboardIconsSet
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.AudioAndHapticFeedbackManager
+import helium314.keyboard.latin.dictation.VolumeLevel
 import helium314.keyboard.latin.dictionary.Dictionary
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.SuggestedWords
@@ -453,29 +450,26 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         super.onDetachedFromWindow()
         dismissMoreSuggestionsPanel()
         removeCallbacks(savedWordEnd)
-        voicePulse?.cancel() // Keyboard: no animation left running with the bar gone
-        voicePulse = null
+        micKeys().forEach { it.animate().cancel() } // Keyboard: no animation left running with the bar gone
     }
 
-    private var voicePulse: ObjectAnimator? = null
+    private val volumeLevels = VolumeLevel()
+    private var volumeLevel = 0f
     private val micIcons = HashMap<View, Drawable>()
 
     /**
      * Keyboard: the mic while it dictates. As iOS 26's keyboard does, the mic becomes an animated stop button and the
      * keys stay (Apple, "Dictate text on iPhone", https://support.apple.com/guide/iphone/dictate-text-iph2c0651d2/ios):
-     * the icon is Material Symbols' stop, the glass key keeps its pressed look (GlassKeyDrawable.held) and pulses with
-     * Android's property animation, PropertyValuesHolder scale on both axes, repeat and reverse
-     * https://developer.android.com/reference/android/animation/ObjectAnimator#ofPropertyValuesHolder(java.lang.Object,%20android.animation.PropertyValuesHolder...)
-     * The mic in its slot pulses with Glass effects on and off; in HeliBoard's layout (Material, Holo) it is a tool among the others.
+     * the icon is Material Symbols' stop, the glass key keeps its pressed look (GlassKeyDrawable.held) and swells with
+     * the voice's level (setVolumeLevel).
+     * The mic in its slot swells with Glass effects on and off; in HeliBoard's layout (Material, Holo) it is a tool among the others.
      */
     fun setDictating(on: Boolean) {
         val colors = Settings.getValues().mColors
-        val keys = listOfNotNull(
-            voiceSlotKey,
-            toolbar.findViewWithTag<View>(ToolbarKey.VOICE) as? ImageButton,
-            pinnedKeys.findViewWithTag<View>(ToolbarKey.VOICE) as? ImageButton,
-        )
-        for (key in keys) {
+        volumeLevels.reset()
+        volumeLevel = 0f
+        for (key in micKeys()) {
+            key.animate().cancel()
             if (on) {
                 micIcons.getOrPut(key) { key.drawable } // the mic as it was set up, put back as it was
                 key.setImageDrawable(context.getDrawable(R.drawable.ic_dictation_stop)?.mutate())
@@ -489,20 +483,30 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             key.scaleX = 1f
             key.scaleY = 1f
         }
-        voicePulse?.cancel()
-        voicePulse = null
-        val pulsing = voiceSlotKey ?: return
-        if (!on) return
-        voicePulse = ObjectAnimator.ofPropertyValuesHolder(
-            pulsing,
-            PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.12f),
-            PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.12f),
-        ).apply {
-            duration = 650
-            repeatCount = ValueAnimator.INFINITE
-            repeatMode = ValueAnimator.REVERSE
-            interpolator = AccelerateDecelerateInterpolator()
-            start()
+    }
+
+    // the keys that show the mic (the list setDictating always had): View.findViewWithTag
+    // https://developer.android.com/reference/android/view/View
+    private fun micKeys() = listOfNotNull(
+        voiceSlotKey,
+        toolbar.findViewWithTag<View>(ToolbarKey.VOICE) as? ImageButton,
+        pinnedKeys.findViewWithTag<View>(ToolbarKey.VOICE) as? ImageButton,
+    )
+
+    // the mic keys' scale: Android's ViewPropertyAnimator, scaleX and scaleY over Material's DurationShort4 (MotionTokens.kt)
+    // https://developer.android.com/reference/android/view/ViewPropertyAnimator
+    // https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/MotionTokens.kt
+    private fun setMicScale(scale: Float) {
+        micKeys().forEach { it.animate().scaleX(scale).scaleY(scale).setDuration(VOLUME_LEVEL_DURATION_MS).start() }
+    }
+
+    // https://raw.githubusercontent.com/Kaljurand/speechutils/master/app/src/main/java/ee/ioc/phon/android/speechutils/view/MicButton.java#setVolumeLevel
+    // MicButton.setVolumeLevel: the level between the min and max rmsdB heard (VolumeLevel), applied only when it changes
+    fun setVolumeLevel(rmsdB: Float) {
+        val level = volumeLevels.level(rmsdB)
+        if (level != volumeLevel) {
+            volumeLevel = level
+            setMicScale(1f + MAX_LEVEL * level)
         }
     }
 
@@ -785,6 +789,10 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         @JvmField
         var DEBUG_SUGGESTIONS = false
         private const val DEBUG_INFO_TEXT_SIZE_IN_DIP = 6.5f
+        /** The mic key swells by this much at the loudest (MicButton's MAX_LEVEL steps, here a fraction). */
+        private const val MAX_LEVEL = 0.12f
+        /** MotionTokens.DurationShort4 = 200.0, https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/MotionTokens.kt */
+        private const val VOLUME_LEVEL_DURATION_MS = 200L
         private val TAG = SuggestionStripView::class.java.simpleName
     }
 }

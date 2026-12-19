@@ -52,6 +52,9 @@ class KeyboardRecognizer(private val context: Context) {
         fun partial(text: String)
         /** Words that are final. */
         fun committed(text: String)
+        // https://raw.githubusercontent.com/Kaljurand/speechutils/master/app/src/main/java/ee/ioc/phon/android/speechutils/view/MicButton.java#setVolumeLevel
+        /** The level of the voice in dB, as MicButton.setVolumeLevel takes it. */
+        fun level(rmsdB: Float) = Unit
         /** The dictation is over, the recognizer destroyed. */
         fun stopped(why: Why)
     }
@@ -193,7 +196,11 @@ class KeyboardRecognizer(private val context: Context) {
         }
 
         override fun onReadyForSpeech(params: Bundle?) = Unit
-        override fun onRmsChanged(rmsdB: Float) = Unit
+        // the voice's level, as RecognitionListener.onRmsChanged gives it, to the mic key
+        // https://developer.android.com/reference/android/speech/RecognitionListener#onRmsChanged(float)
+        override fun onRmsChanged(rmsdB: Float) {
+            if (!finished) listener?.level(rmsdB)
+        }
         override fun onBufferReceived(buffer: ByteArray?) = Unit
         override fun onEvent(eventType: Int, params: Bundle?) = Unit
     }

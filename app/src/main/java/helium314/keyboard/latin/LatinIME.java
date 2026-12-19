@@ -1539,6 +1539,12 @@ public class LatinIME extends InputMethodService implements
         if (hasSuggestionStripView()) mSuggestionStripView.setDictating(on);
     }
 
+    // Keyboard: the voice's level to the strip's mic, as setDictating above; MicButton.setVolumeLevel
+    // https://raw.githubusercontent.com/Kaljurand/speechutils/master/app/src/main/java/ee/ioc/phon/android/speechutils/view/MicButton.java#setVolumeLevel
+    public void setDictationLevel(final float rmsdB) {
+        if (hasSuggestionStripView()) mSuggestionStripView.setVolumeLevel(rmsdB);
+    }
+
     public void onTextInput(@Nullable String rawText) {
         if (rawText == null) return;
         // TODO: have the keyboard pass the correct key code when we need it.

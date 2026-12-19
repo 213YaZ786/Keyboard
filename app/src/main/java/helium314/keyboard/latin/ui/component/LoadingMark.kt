@@ -55,6 +55,8 @@ fun LoadingMark(
     val accent = colorResource(android.R.color.system_accent1_500)
     val tint = remember(accent) { ColorFilter.tint(accent, BlendMode.Modulate) }
 
+    // androidx's rememberInfiniteTransition and infiniteRepeatable, the loop restarting linearly
+    // https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/animation/animation-core/src/commonMain/kotlin/androidx/compose/animation/core/InfiniteTransition.kt
     val transition = rememberInfiniteTransition(label = "keypress")
     val clock by transition.animateFloat(
         initialValue = 0f,

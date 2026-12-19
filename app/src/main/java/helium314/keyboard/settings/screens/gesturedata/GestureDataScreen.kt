@@ -5,6 +5,10 @@ import android.content.Context
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandIn
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -410,7 +414,12 @@ fun GestureDataScreen(
             if (activeGathering) { // AnimatedVisibility results in buggy behavior for some reason
                 activeGathering()
             }
-            AnimatedVisibility(!activeGathering) {
+            // Material's roles on the default enter and exit, https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/MotionScheme.kt
+            AnimatedVisibility(
+                !activeGathering,
+                enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + expandIn(MaterialTheme.motionScheme.defaultSpatialSpec()),
+                exit = fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec()) + shrinkOut(MaterialTheme.motionScheme.defaultSpatialSpec()),
+            ) {
                 // this part is hidden in active gathering mode because in active mode
                 // neither the keyboard nor the floating buttons (!) should cover any text
                 Column {

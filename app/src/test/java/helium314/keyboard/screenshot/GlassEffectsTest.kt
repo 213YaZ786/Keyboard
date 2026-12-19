@@ -4,7 +4,12 @@ package helium314.keyboard.screenshot
 import android.content.SharedPreferences
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
+import helium314.keyboard.latin.ui.glass.glassGround
+import helium314.keyboard.latin.utils.glassEffects
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
@@ -65,10 +70,14 @@ class GlassEffectsTest {
         prefs.registerOnSharedPreferenceChangeListener(listener)
         var look: GlassLook? = null
         try {
+            // SettingsActivity's frame, built once and never rebuilt: Theme, then the Box painting the glass ground. Theme
+            // reads the style through glassEffects(), which SettingsActivity's prefChanged recomposes; a ComponentActivity
+            // has no prefChanged, so the same counter (the listener above) is read in glassEffects()'s own way.
             compose.setContent {
-                key(changes) {
-                    Theme(dark = false) {
-                        look = LocalGlass.current
+                val glass = if (changes < 0) false else glassEffects()
+                Theme(dark = false, glass = glass) {
+                    look = LocalGlass.current
+                    Box(Modifier.fillMaxSize().glassGround(LocalGlass.current, MaterialTheme.colorScheme.background)) {
                         AppearanceScreen {}
                     }
                 }
