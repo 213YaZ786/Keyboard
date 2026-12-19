@@ -23,7 +23,8 @@ import helium314.keyboard.latin.common.Constants
 import helium314.keyboard.latin.common.InputPointers
 import helium314.keyboard.latin.common.combiningRange
 import helium314.keyboard.latin.common.lastWordsLengths
-import helium314.keyboard.latin.common.moveStepsToCharCount
+import helium314.keyboard.latin.common.stepsToCharCount
+import helium314.keyboard.compat.CompatBreakIterator
 import helium314.keyboard.latin.inputlogic.InputLogic
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.BackgroundGatheringCache
@@ -305,12 +306,13 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     }
 
     // Letters mode, https://github.com/HeliBorg/HeliBoard/blob/main/app/src/main/java/helium314/keyboard/keyboard/KeyboardActionListenerImpl.kt#actualSteps
-    // with the grapheme steps of moveStepsToCharCount (the iterator of HeliBoard's letters mode)
+    // with the grapheme steps of stepsToCharCount (the iterator of HeliBoard's letters mode), as 651f517 sets
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/87b6e5dd58a771a1a1b2bfb22810cb178e2b65a1/app/src/main/java/helium314/keyboard/keyboard/KeyboardActionListenerImpl.kt#actualSteps
     private fun actualSteps(steps: Int): Int {
         val multiplier = 4 // arbitrary but hopefully high enough numbers
         val text = if (steps > 0) connection.getSelectedText(0) ?: return steps
         else connection.getTextBeforeCursor(-steps * multiplier, 0) ?: return steps
-        return moveStepsToCharCount(text, steps)
+        return stepsToCharCount(text, steps, CompatBreakIterator.graphemeInstance)
     }
 
     /** Lengths of the next [count] words before [position] (the selection start): reads a few hundred chars,
@@ -387,7 +389,7 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         val moveSteps: Int
         if (steps < 0) {
             val text = connection.getTextBeforeCursor(-steps * 4, 0) ?: return false
-            moveSteps = moveStepsToCharCount(text, steps)
+            moveSteps = stepsToCharCount(text, steps, CompatBreakIterator.graphemeInstance)
             if (moveSteps == 0) {
                 // some apps don't return any text via input connection, and the cursor can't be moved
                 // we fall back to virtually pressing the left/right key one or more times instead
@@ -403,7 +405,7 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
             gestureMoveBackHaptics()
         } else {
             val text = connection.getTextAfterCursor(steps * 4, 0) ?: return false
-            moveSteps = moveStepsToCharCount(text, steps)
+            moveSteps = stepsToCharCount(text, steps, CompatBreakIterator.graphemeInstance)
             if (moveSteps == 0) {
                 // some apps don't return any text via input connection, and the cursor can't be moved
                 // we fall back to virtually pressing the left/right key one or more times instead

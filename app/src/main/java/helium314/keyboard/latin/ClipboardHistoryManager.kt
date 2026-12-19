@@ -108,7 +108,7 @@ class ClipboardHistoryManager(
     // Stores the shown clip's timestamp (metadata, not content) so it is not offered again, as GrapheneOS's markCurrentClipDispatched
     // (https://raw.githubusercontent.com/GrapheneOS/platform_packages_inputmethods_LatinIME/5774c5f470f0cbc9b00c751a75e61a35541857de/java/src/com/android/inputmethod/latin/suggestions/ClipboardAvailabilityMonitor.java#markCurrentClipDispatched)
     // not ported: ClipboardAvailabilityMonitor#onPrimaryClipChanged (in ClipboardHistoryManager.kt#getClipboardSuggestionView)
-    private fun markCurrentClipDispatched() {
+    fun markCurrentClipDispatched() {
         if (shownClipTimestamp == ClipboardPrivacy.NO_CLIP_TIMESTAMP) return
         latinIME.prefs().edit().putLong(PREF_LAST_DISPATCHED_CLIP_TIMESTAMP, shownClipTimestamp).apply()
     }
@@ -116,7 +116,7 @@ class ClipboardHistoryManager(
     // todo for later
     //  setting whether to store sensitive clip data?
     //  care about other clip items than first?
-    private fun fetchPrimaryClip() {
+    fun fetchPrimaryClip() { // Keyboard: also called when the page's "Turn on" switches the history on, so the current clip enters it
         if (tempPrimaryClip) return // avoid updating history
         val clipData = clipboardManager.primaryClip ?: return
         if (clipData.itemCount == 0) return
@@ -337,6 +337,33 @@ class ClipboardHistoryManager(
         return clipboardSuggestionView
     }
 
+    /** The primary clip as the page shows it with the history off: the entry drawn as a card, and a picture's uri. */
+    class PageClip(val entry: ClipboardHistoryEntry, val uri: Uri?)
+
+    // Keyboard: the clip the page shows with the history off, read once when the page opens with the chip's steps and gates
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/main/java/helium314/keyboard/latin/ClipboardHistoryManager.kt#getClipboardSuggestionView
+    // not ported: getClipboardSuggestionView's chip view, close button and automatic offer age (point 49)
+    fun getPageClip(editorInfo: EditorInfo?): PageClip? {
+        if (!ClipboardPrivacy.mayOffer(latinIME.mSettings.current.mIsLocked)) return null
+        val clipData = clipboardManager.primaryClip ?: return null
+        if (clipData.itemCount == 0) return null
+        val clipItem = clipData.getItemAt(0) ?: return null
+        val hasText = clipData.description?.hasMimeType("text/*") == true
+        val hasImage = clipData.description?.hasMimeType("image/*") == true && clipItem.uri != null
+        if (!hasText && !hasImage) return null
+        val timeStamp = ClipboardManagerCompat.getClipTimestamp(clipData)
+        shownClipTimestamp = timeStamp
+        if (latinIME.mSettings.current.mClipboardSensitiveExpiry
+            && ClipboardPrivacy.isExpired(ClipboardManagerCompat.getClipSensitivity(clipData.description) == true, timeStamp, System.currentTimeMillis())) return null
+        val inputType = editorInfo?.inputType ?: InputType.TYPE_NULL
+        val content = clipItem.coerceToText(latinIME)
+        if (hasText && TextUtils.isEmpty(content)) return null
+        val mimeTypes = (0 until clipData.description.mimeTypeCount).map { clipData.description.getMimeType(it) }
+        val text = if (hasText) content.toString() else null
+        return PageClip(ClipboardHistoryEntry(OFF_CLIP_ID, timeStamp, false, text, null, mimeTypes, isClipSensitive(inputType)),
+            if (hasText) null else clipItem.uri)
+    }
+
     private fun removeClipboardSuggestion() {
         markCurrentClipDispatched()
         val csv = clipboardSuggestionView ?: return
@@ -350,6 +377,9 @@ class ClipboardHistoryManager(
 
     companion object {
         private val TAG = "ClipboardHistoryManager"
+
+        // the id of the entry the page shows with the history off: no clip of the history has it (theirs are positive)
+        const val OFF_CLIP_ID = -4L
 
         // the preference holding the timestamp of the clip last pasted or closed, GrapheneOS's PREF_LAST_DISPATCHED_CLIP_TIMESTAMP
         private const val PREF_LAST_DISPATCHED_CLIP_TIMESTAMP = "last_dispatched_clip_timestamp"

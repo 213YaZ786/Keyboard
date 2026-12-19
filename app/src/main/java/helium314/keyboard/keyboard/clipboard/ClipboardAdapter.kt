@@ -79,8 +79,30 @@ class ClipboardAdapter(
         rows = list.toIntArray()
     }
 
+    // Keyboard: with the history off (historyEnabled false) the list holds the primary clip alone as one card (clipboardItems),
+    // then HistoryDisabledView's block as its last item: no header, no history index, so a swipe and a long press find no clip
+    // of the history
+    // https://raw.githubusercontent.com/florisboard/florisboard/d92cf48825ef2d751c751b7f1838af9f87603ffb/app/src/main/kotlin/dev/patrickgold/florisboard/ime/clipboard/ClipboardInputLayout.kt#ClipboardInputLayout
+    // not ported: ClipboardInputLayout (in app/src/main/java/helium314/keyboard/keyboard/clipboard/ClipboardHistoryView.kt#startClipboardHistory)
+    // not ported: clipboardItems (in app/src/main/java/helium314/keyboard/keyboard/clipboard/ClipboardAdapter.kt#updateRows)
+    // not ported: ClipItemView (in app/src/main/java/helium314/keyboard/keyboard/clipboard/ClipboardAdapter.kt#ViewHolder)
+    // not ported: FilterChip (point 49)
+    // not ported: HeaderRow (in app/src/main/java/helium314/keyboard/keyboard/clipboard/ClipboardHistoryView.kt#setupToolbarKeys)
+    // not ported: HistoryEmptyView (in app/src/main/java/helium314/keyboard/keyboard/clipboard/ClipboardHistoryView.kt#startClipboardHistory)
+    // not ported: HistoryLockedView (in app/src/main/java/helium314/keyboard/latin/ClipboardPrivacy.kt#mayOffer)
+    // not ported: HistoryMainView (in app/src/main/java/helium314/keyboard/keyboard/clipboard/ClipboardAdapter.kt#updateRows)
+    // not ported: isPopupSurfaceActive (in app/src/main/java/helium314/keyboard/keyboard/clipboard/ClipboardHistoryView.kt#onLongPress)
+    var historyEnabled = true
+    var clipboardItems: ClipboardHistoryEntry? = null
+    var historyDisabledView: ((ViewGroup) -> View)? = null
+    // the clip's picture and what is done when its bytes are no picture, as getClipboardSuggestionView removes its chip then
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/main/java/helium314/keyboard/latin/ClipboardHistoryManager.kt#getClipboardSuggestionView
+    var clipboardUri: android.net.Uri? = null
+    var onNotPicture: (() -> Unit)? = null
+
     /** The index of the entry shown at [position] in the history, -1 for a header. */
     fun dataIndex(position: Int): Int {
+        if (!historyEnabled) return -1
         if (!ownLayout) return position
         updateRows()
         return rows.getOrElse(position) { -1 }.coerceAtLeast(-1)
@@ -97,13 +119,19 @@ class ClipboardAdapter(
     // Keyboard: the stable ID of the item at position: the clip's id, for a header the fixed negative id of its row
     // https://developer.android.com/reference/androidx/recyclerview/widget/RecyclerView.Adapter#getItemId(int)
     override fun getItemId(position: Int): Long {
+        // the history off: the clip's id, then the block's (HistoryDisabledView), both negative and none of a header's
+        if (!historyEnabled) return if (position == 0) ClipboardHistoryManager.OFF_CLIP_ID else ClipboardHistoryManager.OFF_CLIP_ID - 1
         val item = if (dataIndex(position) < 0) null else getItem(dataIndex(position))
         return item?.id ?: (rows.getOrElse(position) { 0 } - 1L) // a header: -2 or -3, never NO_ID (-1); the clips' ids are positive
     }
 
-    override fun getItemViewType(position: Int) = if (ownLayout && dataIndex(position) < 0) TYPE_HEADER else TYPE_ENTRY
+    override fun getItemViewType(position: Int): Int {
+        if (!historyEnabled) return if (position == 0) TYPE_ENTRY else TYPE_FOOTER
+        return if (ownLayout && dataIndex(position) < 0) TYPE_HEADER else TYPE_ENTRY
+    }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+        if (viewType == TYPE_FOOTER) return HeaderHolder(historyDisabledView!!(parent))
         if (viewType == TYPE_HEADER) return HeaderHolder(createHeader(parent))
         val view = LayoutInflater.from(parent.context)
                 .inflate(R.layout.clipboard_entry_key, parent, false)
@@ -128,7 +156,9 @@ class ClipboardAdapter(
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         val index = dataIndex(position)
-        if (holder is HeaderHolder) {
+        if (!historyEnabled) {
+            (holder as? ViewHolder)?.setContent(clipboardItems) // the block is bound by its own views
+        } else if (holder is HeaderHolder) {
             updateRows()
             val title = if (rows[position] == HEADER_PINNED) R.string.clipboard_group_pinned else R.string.clipboard_group_recent
             (holder.itemView as TextView).text = holder.itemView.context.getString(title).uppercase()
@@ -145,6 +175,7 @@ class ClipboardAdapter(
     private fun getItem(position: Int) = clipboardHistoryManager?.getHistoryEntry(position)
 
     override fun getItemCount(): Int {
+        if (!historyEnabled) return if (clipboardItems == null) 0 else if (historyDisabledView == null) 1 else 2
         if (!ownLayout) return clipboardHistoryManager?.getHistorySize() ?: 0
         updateRows()
         return rows.size
@@ -211,11 +242,13 @@ class ClipboardAdapter(
                 contentTextView.text = ClipboardPrivacy.shown(null, true, itemView.context.getString(R.string.clipboard_sensitive_content))
             } else if (historyEntry.filename != null) {
                 showFile(historyEntry)
+            } else if (!historyEnabled && clipboardUri != null) {
+                showFile(historyEntry) // the primary clip's picture, by its uri
             } else {
                 contentTextView.text = historyEntry.text?.take(1000) // truncate displayed text for performance reasons
             }
             pinnedIconView.visibility = if (historyEntry.isPinned) View.VISIBLE else View.GONE
-            contentImageView.visibility = if (historyEntry.filename != null && !masked) View.VISIBLE else View.GONE
+            contentImageView.visibility = if ((historyEntry.filename != null || (!historyEnabled && clipboardUri != null)) && !masked) View.VISIBLE else View.GONE
             if (masked) contentImageView.setImageDrawable(null)
             updateTextVisibility()
         }
@@ -233,6 +266,18 @@ class ClipboardAdapter(
         // shows its type as in HeliBoard. While the decoder works the card keeps room for the picture.
         private fun showFile(entry: ClipboardHistoryEntry) {
             val side = thumbnailSide
+            val uri = clipboardUri
+            if (!historyEnabled && uri != null) {
+                // the primary clip's picture with the history off: decoded as the chip's thumbnail is (ClipThumbnails.loadUri,
+                // HeliBoard's getClipboardSuggestionView), the card keeping room for it; the page shows no clip when it is none
+                contentTextView.text = null
+                contentImageView.minimumHeight = side * 3 / 4
+                thumbnailJob = ClipThumbnails.loadUri(itemView.context, uri, side) { bitmap ->
+                    contentImageView.minimumHeight = 0
+                    if (bitmap != null) contentImageView.setImageBitmap(bitmap) else onNotPicture?.invoke()
+                }
+                return
+            }
             val cached = ClipThumbnails.cached(entry, side)
             if (cached != null) {
                 contentImageView.setImageBitmap(cached)
@@ -292,6 +337,7 @@ class ClipboardAdapter(
     companion object {
         private const val TYPE_ENTRY = 0
         private const val TYPE_HEADER = 1
+        private const val TYPE_FOOTER = 2
         private const val HEADER_PINNED = -1
         private const val HEADER_RECENT = -2
     }

@@ -1033,7 +1033,8 @@ public final class RichInputConnection implements PrivateCommandPerformer {
         if (StringUtils.mightBeEmoji(lastCodePoint) || Character.isSupplementaryCodePoint(lastCodePoint) || ConstantsKt.getCombiningRange().contains(lastCodePoint)) {
             CharSequence text = getTextBeforeCursor(NUM_CHARS_TO_GET_BEFORE_CURSOR, 0);
             if (TextUtils.isEmpty(text)) return 1;
-            return StringUtilsKt.getLastGrapheme(text.toString()).length();
+            // https://raw.githubusercontent.com/HeliBorg/HeliBoard/87b6e5dd58a771a1a1b2bfb22810cb178e2b65a1/app/src/main/java/helium314/keyboard/latin/RichInputConnection.java#getCharCountToDeleteBeforeCursor
+            return StringUtilsKt.getLastGraphemeLength(text);
         }
         return 1;
     }

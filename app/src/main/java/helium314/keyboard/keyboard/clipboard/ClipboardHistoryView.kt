@@ -6,9 +6,14 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
 import android.util.AttributeSet
+import android.graphics.Typeface
 import android.util.TypedValue
+import android.view.Gravity
+import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -70,6 +75,13 @@ class ClipboardHistoryView @JvmOverloads constructor(
 
     lateinit var keyboardActionListener: KeyboardActionListener
     private lateinit var clipboardHistoryManager: ClipboardHistoryManager
+
+    // Keyboard: point 49, the page with the history off: the block standing where the empty text stands (no clip), the arguments
+    // the page was started with (the button starts it again with the history on), the clip found to be no picture
+    private var historyDisabledBlock: View? = null
+    private var pageKeyVisualAttr: KeyVisualAttributes? = null
+    private lateinit var pageEditorInfo: EditorInfo
+    private var clipGone = false
 
     init {
         val clipboardViewAttr = context.obtainStyledAttributes(attrs,
@@ -187,6 +199,8 @@ class ClipboardHistoryView @JvmOverloads constructor(
             keyboardActionListener: KeyboardActionListener
     ) {
         clipboardHistoryManager = historyManager
+        pageKeyVisualAttr = keyVisualAttr
+        pageEditorInfo = editorInfo
         initialize()
         setupToolbarKeys()
         historyManager.prepareClipboardHistory()
@@ -243,19 +257,87 @@ class ClipboardHistoryView @JvmOverloads constructor(
             setPadding(leftPadding, paddingTop, rightPadding, paddingBottom)
         }
 
+        // Keyboard: ClipboardInputLayout shows HistoryDisabledView while historyEnabled is false (point 49): the list then holds
+        // the primary clip alone as one card, read now as the page opens, with the block under it, 16 dp below the card; with no
+        // clip the block stands in the frame where the empty text stands; the page keeps its height, all of it in the list's area
+        // https://raw.githubusercontent.com/florisboard/florisboard/d92cf48825ef2d751c751b7f1838af9f87603ffb/app/src/main/kotlin/dev/patrickgold/florisboard/ime/clipboard/ClipboardInputLayout.kt#HistoryDisabledView
+        // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/main/java/helium314/keyboard/keyboard/clipboard/ClipboardHistoryView.kt#startClipboardHistory
+        // not ported: HistoryDisabledView (in app/src/main/java/helium314/keyboard/keyboard/clipboard/ClipboardHistoryView.kt#HistoryDisabledView)
+        // not ported: startClipboardHistory (in app/src/main/java/helium314/keyboard/keyboard/clipboard/ClipboardHistoryView.kt#startClipboardHistory)
+        (clipboardRecyclerView.parent as FrameLayout).apply {
+            historyDisabledBlock?.let { removeView(it) }
+            historyDisabledBlock = null
+            val historyEnabled = settings.current.mClipboardHistoryEnabled
+            val clipboardClip = if (historyEnabled || clipGone) null else historyManager.getPageClip(editorInfo)
+            clipboardAdapter.historyEnabled = historyEnabled
+            clipboardAdapter.clipboardItems = clipboardClip?.entry
+            clipboardAdapter.clipboardUri = clipboardClip?.uri
+            // the block as the list's last item, over the whole width, 16 dp below the card
+            // https://raw.githubusercontent.com/florisboard/florisboard/d92cf48825ef2d751c751b7f1838af9f87603ffb/app/src/main/kotlin/dev/patrickgold/florisboard/ime/clipboard/ClipboardInputLayout.kt#HistoryDisabledView
+            val historyDisabledView: (ViewGroup) -> View = { parent ->
+                HistoryDisabledView(parent).apply {
+                    layoutParams = StaggeredGridLayoutManager.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
+                        .apply { isFullSpan = true; topMargin = (16 * resources.displayMetrics.density).toInt() }
+                }
+            }
+            clipboardAdapter.historyDisabledView = if (historyEnabled) null else historyDisabledView
+            // the bytes were no picture: the page shows no clip
+            clipboardAdapter.onNotPicture = { post { clipGone = true; startClipboardHistory(historyManager, keyVisualAttr, editorInfo, keyboardActionListener) } }
+            clipboardAdapter.notifyDataSetChanged()
+            if (!historyEnabled && clipboardClip == null) {
+                placeholderView.text = ""
+                historyDisabledBlock = HistoryDisabledView(this).also { addView(it, FrameLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER)) }
+            }
+        }
+
         // absurd workaround so Android sets the correct color from stateList (depending on "activated")
         toolbarKeys.forEach { it.isEnabled = false; it.isEnabled = true }
+    }
+
+    // Keyboard: FlorisBoard's HistoryDisabledView, the page's content while historyEnabled is false: the title
+    // (ClipboardHistoryDisabledTitle, bold, 14 sp) then the button (ClipboardHistoryDisabledButton) whose onClick sets the history
+    // on, both in clipboard_history_off.xml; the button is a TextView drawn as the bar's clip chip: a capsule of glass in Glass,
+    // the chip's colour otherwise (getClipboardSuggestionView's textView, colors, GlassKeyDrawable.forAutocorrect, pillRadiusDp 32)
+    // https://raw.githubusercontent.com/florisboard/florisboard/d92cf48825ef2d751c751b7f1838af9f87603ffb/app/src/main/kotlin/dev/patrickgold/florisboard/ime/clipboard/ClipboardInputLayout.kt#HistoryDisabledView
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/main/java/helium314/keyboard/latin/ClipboardHistoryManager.kt#getClipboardSuggestionView
+    // not ported: ClipboardHistoryDisabledMessage, the message's paragraph (point 49)
+    // not ported: ClipboardSuggestionView (in app/src/main/java/helium314/keyboard/latin/ClipboardHistoryManager.kt#getClipboardSuggestionView)
+    private fun HistoryDisabledView(parent: ViewGroup): View {
+        val colors = Settings.getValues().mColors
+        val binding = LayoutInflater.from(context).inflate(R.layout.clipboard_history_off, parent, false)
+        val title = binding.findViewById<TextView>(R.id.clipboard_history_off_title)
+        val textView = binding.findViewById<TextView>(R.id.clipboard_history_off_button)
+        title.typeface = Typeface.create(placeholderView.typeface, Typeface.BOLD)
+        title.setTextColor(placeholderView.currentTextColor)
+        textView.typeface = placeholderView.typeface
+        textView.setTextColor(placeholderView.currentTextColor)
+        if (colors.themeStyle == KeyboardTheme.STYLE_GLASS)
+            textView.background = GlassKeyDrawable.forAutocorrect(context, colors, textView).also { it.pillRadiusDp = 32f }
+        else colors.setBackground(textView, ColorType.CLIPBOARD_SUGGESTION_BACKGROUND)
+        textView.setOnClickListener(this)
+        return binding
     }
 
     fun stopClipboardHistory() {
         if (!this::clipboardAdapter.isInitialized) return
         popupItem = null
+        clipGone = false
         clipboardRecyclerView.adapter = null
         clipboardHistoryManager.setHistoryChangeListener(null)
         clipboardAdapter.clipboardHistoryManager = null
     }
 
     override fun onClick(view: View) {
+        if (view.id == R.id.clipboard_history_off_button) {
+            // Keyboard: HistoryDisabledView's button, scope.launch { prefs.clipboard.historyEnabled.set(true) }: the setting on,
+            // the settings reloaded first as onSharedPreferenceChanged does, the page again with the history on, the clip in it
+            val prefs = context.prefs()
+            prefs.edit().putBoolean(Settings.PREF_ENABLE_CLIPBOARD_HISTORY, true).apply()
+            Settings.getInstance().onSharedPreferenceChanged(prefs, Settings.PREF_ENABLE_CLIPBOARD_HISTORY)
+            startClipboardHistory(clipboardHistoryManager, pageKeyVisualAttr, pageEditorInfo, keyboardActionListener)
+            clipboardHistoryManager.fetchPrimaryClip()
+            return
+        }
         if (view.tag is ToolbarKey) {
             onClickToolbarKey(view) {
                 keyboardActionListener.onCodeInput(it, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
@@ -278,6 +360,18 @@ class ClipboardHistoryView @JvmOverloads constructor(
     }
 
     override fun onKeyUp(clipId: Long) {
+        // Keyboard: the card of the primary clip (history off) pastes by the chip's path, getClipboardSuggestionView's onClickListener:
+        // the clip marked as dispatched, a text by textForPaste (links cleaned), a picture by CLIPBOARD_PASTE
+        // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/main/java/helium314/keyboard/latin/ClipboardHistoryManager.kt#getClipboardSuggestionView
+        val offClip = if (clipId == ClipboardHistoryManager.OFF_CLIP_ID) clipboardAdapter.clipboardItems else null
+        if (offClip != null) {
+            clipboardHistoryManager.markCurrentClipDispatched()
+            if (clipboardAdapter.clipboardUri != null)
+                keyboardActionListener.onCodeInput(KeyCode.CLIPBOARD_PASTE, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
+            else keyboardActionListener.onTextInput(offClip.text?.let { clipboardHistoryManager.textForPaste(it) })
+            keyboardActionListener.onReleaseKey(KeyCode.NOT_SPECIFIED, false)
+            return
+        }
         val clipContent = clipboardHistoryManager.getHistoryEntryContent(clipId)
         if (clipContent?.filename != null) keyboardActionListener.onContent(clipContent.getContentInfo(context))
         else keyboardActionListener.onTextInput(clipContent?.text?.let { clipboardHistoryManager.textForPaste(it) }) // Keyboard: links cleaned

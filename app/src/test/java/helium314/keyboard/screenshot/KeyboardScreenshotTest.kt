@@ -256,6 +256,45 @@ class KeyboardScreenshotTest : ScreenshotBase() {
         }) { Keyboard() }
     }
 
+    // Point 49: the page with the history off, as FlorisBoard's HistoryDisabledView: the primary clip as one card, a line and a
+    // button under it; the real path, the clip set as the system's primary clip, the history off (its default)
+    // https://raw.githubusercontent.com/florisboard/florisboard/d92cf48825ef2d751c751b7f1838af9f87603ffb/app/src/main/kotlin/dev/patrickgold/florisboard/ime/clipboard/ClipboardInputLayout.kt#HistoryDisabledView
+    @Test
+    fun clipboardHistoryOff() = withPrimaryClip {
+        captureMultiDevice("keyboard_clipboard_off", window = true, interact = {
+            openHistoryOffPage(withClip = true)
+        }) { Keyboard() }
+    }
+
+    @Test
+    fun clipboardHistoryOffEmpty() = withPrimaryClip {
+        captureMultiDevice("keyboard_clipboard_off_empty", window = true, interact = {
+            openHistoryOffPage(withClip = false)
+        }) { Keyboard() }
+    }
+
+    private fun withPrimaryClip(body: () -> Unit) {
+        try {
+            body()
+        } finally {
+            (latinIME.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).clearPrimaryClip()
+            ClipboardDao.getInstance(latinIME)?.clear()
+            ShadowInputMethodService.reset()
+        }
+    }
+
+    private fun openHistoryOffPage(withClip: Boolean) {
+        val clipboard = latinIME.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        ClipboardDao.getInstance(latinIME)!!.clear()
+        if (withClip) clipboard.setPrimaryClip(android.content.ClipData.newPlainText("", "See you at 8"))
+        else clipboard.clearPrimaryClip()
+        startField(InputType.TYPE_CLASS_TEXT)
+        keyboardSwitcher.setClipboardKeyboard()
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks()
+        compose.waitForIdle()
+        compose.waitForIdle()
+    }
+
     // Point 32: a long press on a clip opens its menu (the pinned clip), a click on "Show as QR code" its code (the long
     // text); both by the real path, the card's performLongClick then the row's performClick
     // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/test/java/helium314/keyboard/InputTest.kt#InputTest

@@ -209,7 +209,7 @@
     <!-- Preferences item for enabling clipboard history -->
     <string name="enable_clipboard_history">Enable clipboard history</string>
     <!-- Description for enabling/disabling clipboard history mentioning that if disabled, clipboard content is pasted -->
-    <string name="enable_clipboard_history_summary">If disabled, clipboard key will paste clipboard content if any</string>
+    <string name="enable_clipboard_history_summary">If disabled, the clipboard page shows only the current clip</string>
     <!-- Preferences item for controlling clipboard history retention time -->
     <string name="clipboard_history_retention_time">History retention time</string>
     <!-- Preferences item for showing pinned clipboard items first -->
@@ -226,6 +226,8 @@
     <string name="clip_popup_qr_description">QR code of the clip</string>
     <string name="clipboard_empty_title">Your clipboard is empty</string>
     <string name="clipboard_empty_message">Once you copy text clips or images they will show up here.</string>
+    <string name="clipboard_history_off">History is off</string>
+    <string name="clipboard_history_turn_on">Turn on</string>
     <!-- Preferences item for extending the clipboard history to files (images or others) -->
     <string name="clipboard_history_files">Add images and other files to clipboard history</string>
     <!-- Preferences item for selecting maximum combined size of clipboard history files -->

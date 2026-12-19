@@ -8,11 +8,13 @@ package helium314.keyboard.latin.settings;
 
 import android.content.res.Resources;
 
+import helium314.keyboard.compat.CompatBreakIterator;
 import helium314.keyboard.compat.ConfigurationCompatKt;
 import helium314.keyboard.latin.R;
 import helium314.keyboard.latin.common.Constants;
 import helium314.keyboard.latin.common.StringUtils;
 import helium314.keyboard.latin.common.StringUtilsKt;
+import helium314.keyboard.latin.utils.ScriptUtils;
 
 import java.util.Arrays;
 import java.util.List;
@@ -31,10 +33,20 @@ public final class SpacingAndPunctuations {
     private final int[] mSortedSentenceTerminators;
     public final String mSentenceSeparatorAndSpace;
     public final boolean mCurrentLanguageHasSpaces;
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/78a6f73823e051366cba739c6d55bd36b91a659d/app/src/main/java/helium314/keyboard/latin/settings/SpacingAndPunctuations.java#mCurrentLanguageHasSpacesOrWordIterator
+    public final boolean mCurrentLanguageHasSpacesOrWordIterator;
     public final boolean mUsesAmericanTypography;
     public final boolean mUsesGermanRules;
+    public final Locale mLocale;
+    public final String mScript;
 
+    // Keyboard: the locale is the resources' own, upstream's constructor takes it as a third argument
     public SpacingAndPunctuations(final Resources res, final Boolean urlDetection) {
+        this(res, urlDetection, ConfigurationCompatKt.locale(res.getConfiguration()));
+    }
+
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/87b6e5dd58a771a1a1b2bfb22810cb178e2b65a1/app/src/main/java/helium314/keyboard/latin/settings/SpacingAndPunctuations.java#SpacingAndPunctuations
+    public SpacingAndPunctuations(final Resources res, final Boolean urlDetection, final Locale locale) {
         // To be able to binary search the code point. See {@link #isUsuallyPrecededBySpace(int)}.
         mSortedSymbolsPrecededBySpace = StringUtils.toSortedCodePointArray(res.getString(R.string.symbols_preceded_by_space));
         // To be able to binary search the code point. See {@link #isUsuallyFollowedBySpace(int)}.
@@ -52,11 +64,13 @@ public final class SpacingAndPunctuations {
         mCurrentLanguageHasSpaces = res.getBoolean(R.bool.current_language_has_spaces);
         // make it empty if language doesn't have spaces, to avoid weird glitches
         mSortedSometimesWordConnectors = (urlDetection && mCurrentLanguageHasSpaces) ? StringUtils.toSortedCodePointArray(res.getString(R.string.symbols_sometimes_word_connectors)) : new int[0];
-        final Locale locale = ConfigurationCompatKt.locale(res.getConfiguration());
+        mLocale = locale;
         // Heuristic: we use American Typography rules because it's the most common rules for all
         // English variants. German rules (not "German typography") also have small gotchas.
-        mUsesAmericanTypography = Locale.ENGLISH.getLanguage().equals(locale.getLanguage());
-        mUsesGermanRules = Locale.GERMAN.getLanguage().equals(locale.getLanguage());
+        mUsesAmericanTypography = Locale.ENGLISH.getLanguage().equals(mLocale.getLanguage());
+        mUsesGermanRules = Locale.GERMAN.getLanguage().equals(mLocale.getLanguage());
+        mScript = ScriptUtils.script(mLocale);
+        mCurrentLanguageHasSpacesOrWordIterator = mCurrentLanguageHasSpaces || CompatBreakIterator.Companion.isLocaleAvailable(mLocale);
     }
 
     public boolean isWordSeparator(final int code) {
