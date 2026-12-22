@@ -64,6 +64,8 @@ our Language app's translation and our Store's door, signed by us.
   of the easter eggs.
 - [Noto Animated Emoji](https://googlefonts.github.io/noto-emoji-animation/)
   (Google, CC BY 4.0): the animated emoji, resized to 160 px.
+- [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android)
+  (LGPL-2.1-or-later): the theme thumbnails of Appearance.
 
 ## License
 
