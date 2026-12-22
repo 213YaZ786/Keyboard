@@ -4,7 +4,11 @@ package helium314.keyboard.settings.preferences
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import helium314.keyboard.latin.ui.component.rememberHaptics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -161,15 +165,19 @@ private fun KeyboardScaleDialog(
 
 @Composable
 private fun DimensionCheckbox(checked: Boolean, dimension: String, onCheckedChange: (Boolean) -> Unit) {
+    val haptics = rememberHaptics()
+    // https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/samples/src/main/java/androidx/compose/material3/samples/CheckboxSamples.kt#CheckboxWithTextSample
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().clickable { onCheckedChange(!checked) }
+        modifier = Modifier.fillMaxWidth()
+            .toggleable(value = checked, role = Role.Checkbox) { haptics.toggle(it); onCheckedChange(it) }
+            .heightIn(min = 48.dp)
     ) {
         GlassCheck( // Keyboard: the glass check of Modules
             checked = checked,
-            onCheckedChange = { onCheckedChange(it) }
+            onCheckedChange = null
         )
-        Text(dimension)
+        Text(dimension, Modifier.padding(start = 16.dp))
     }
 }
 

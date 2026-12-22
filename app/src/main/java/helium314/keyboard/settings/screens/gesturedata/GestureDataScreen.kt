@@ -45,11 +45,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import helium314.keyboard.latin.ui.component.QuietButton
 import androidx.compose.material3.TextField
-import helium314.keyboard.latin.ui.component.FloatingAction
 import helium314.keyboard.latin.ui.component.FloatingFrame
 import helium314.keyboard.latin.ui.component.FloatingTop
 import helium314.keyboard.latin.ui.component.TitlePill
-import helium314.keyboard.latin.ui.icon.AppIcons
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -400,14 +398,7 @@ fun GestureDataScreen(
                 if (!maybeNotEnoughSpace)
                     FloatingTop(
                         title = null,
-                        center = { TitlePill(stringResource(if (activeGathering) R.string.gesture_data_active else R.string.gesture_data_screen)) },
-                        leading = {
-                            FloatingAction(
-                                AppIcons.ArrowBack,
-                                stringResource(R.string.spoken_description_action_previous),
-                                { if (activeGathering) activeGathering = false else onClickBack() }
-                            )
-                        }
+                        center = { TitlePill(stringResource(if (activeGathering) R.string.gesture_data_active else R.string.gesture_data_screen)) }
                     )
             }
         ) { floatingPadding ->

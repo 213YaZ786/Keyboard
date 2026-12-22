@@ -1,0 +1,3 @@
+Appearance: themes are shown as pictures and the settings are grouped.
+Colors: "User-defined" stays whole, and Load is readable over a blurred list.
+Settings: no back arrow, switches and choices are named for TalkBack, rows keep a margin from the screen edge.

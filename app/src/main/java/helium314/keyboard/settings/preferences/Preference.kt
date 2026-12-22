@@ -3,6 +3,9 @@ package helium314.keyboard.settings.preferences
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import helium314.keyboard.latin.ui.component.rememberHaptics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -74,12 +77,17 @@ fun Preference(
     modifier: Modifier = Modifier,
     description: String? = null,
     @DrawableRes icon: Int? = null,
+    checked: Boolean? = null, // a switch row: the whole row is the toggle, its switch takes no click
     value: @Composable (RowScope.() -> Unit)? = null,
 ) {
+    val haptics = rememberHaptics()
+    // https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/samples/src/main/java/androidx/compose/material3/samples/CheckboxSamples.kt#CheckboxWithTextSample
+    val tap = if (checked == null) Modifier.clickable { onClick() }
+        else Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = { haptics.toggle(it); onClick() })
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clickable { onClick() }
+            .then(tap)
             .heightIn(min = 44.dp)
             .padding(vertical = 10.dp, horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),

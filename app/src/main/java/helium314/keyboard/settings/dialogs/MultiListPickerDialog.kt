@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.settings.dialogs
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import helium314.keyboard.latin.ui.component.rememberHaptics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
@@ -42,6 +44,7 @@ fun <T: Any> MultiListPickerDialog(
 ) {
     var selected by remember { mutableStateOf(initialSelection.toSet()) }
     val state = rememberLazyListState()
+    val haptics = rememberHaptics()
 
     ThreeButtonAlertDialog(
         onDismissRequest = onDismissRequest,
@@ -64,12 +67,18 @@ fun <T: Any> MultiListPickerDialog(
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(16.dp),
                             verticalAlignment = Alignment.CenterVertically,
+                            // https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/samples/src/main/java/androidx/compose/material3/samples/CheckboxSamples.kt#CheckboxWithTextSample
                             modifier = Modifier
-                                .clickable {
-                                    selected = if (item in selected) selected - item else selected + item
-                                }
+                                .toggleable(
+                                    value = item in selected,
+                                    onValueChange = {
+                                        haptics.toggle(it)
+                                        selected = if (it) selected + item else selected - item
+                                    },
+                                    role = Role.Switch,
+                                )
                                 .padding(horizontal = 16.dp)
-                                .heightIn(min = 40.dp)
+                                .heightIn(min = 48.dp)
                         ) {
                             Text(
                                 text = getItemName(item),
@@ -77,9 +86,7 @@ fun <T: Any> MultiListPickerDialog(
                             )
                             GlassSwitch( // Keyboard: the glass switch of Modules
                                 checked = item in selected,
-                                onCheckedChange = {
-                                    selected = if (it) selected + item else selected - item
-                                }
+                                onCheckedChange = null
                             )
                         }
                     }

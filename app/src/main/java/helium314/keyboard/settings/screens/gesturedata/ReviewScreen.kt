@@ -198,7 +198,6 @@ fun ReviewScreen(
         bottom = 0.dp,
         top = {
             TopBar(
-                onClickBack,
                 includeActive,
                 { includeActive = it },
                 includeBackground,
@@ -277,11 +276,11 @@ fun ReviewScreen(
                     }
                 }
             }
-            item {
+            // the count only while something is selected, no instruction line
+            if (selected.isNotEmpty()) item {
                 // bodyMedium, 14 sp: https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/TypeScaleTokens.kt#BodyMediumSize
                 Text(
-                    if (selected.isEmpty()) stringResource(R.string.gesture_data_long_press_select_hint)
-                    else stringResource(R.string.gesture_data_selected_count, selected.size),
+                    stringResource(R.string.gesture_data_selected_count, selected.size),
                     Modifier.fillMaxWidth().padding(horizontal = PageGutter, vertical = 8.dp),
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center
@@ -363,11 +362,12 @@ private fun GestureDataEntry(
         onClick = { onSelect(!selected) },
     )
     Row(
-        modifier
+        Modifier.padding(horizontal = PageGutter) // the tappable row itself keeps the page's gutter
+            .then(modifier)
             .semantics { this.selected = selected } // chosen by its state, not by its colour alone
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .padding(vertical = 6.dp, horizontal = PageGutter),
+            .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
@@ -478,7 +478,6 @@ private fun BottomBar(
 
 @Composable
 private fun TopBar(
-    onClickBack: () -> Unit,
     includeActive: Boolean,
     setIncludeActive: (Boolean) -> Unit,
     includeBackground: Boolean,
@@ -490,11 +489,10 @@ private fun TopBar(
 ) {
     var infoDialog by remember { mutableStateOf(false) }
     // the TopAppBar of https://raw.githubusercontent.com/HeliBorg/HeliBoard/767908a0dc7ddc2738fc9828b5b0e89298464954/app/src/main/java/helium314/keyboard/settings/screens/gesturedata/ReviewScreen.kt#TopBar
-    // as the kit's floating top: title pill, round back, round menu
+    // as the kit's floating top: title pill, round menu (no back arrow: Android's Back)
     FloatingTop(
         title = null,
         center = { TitlePill(stringResource(R.string.gesture_data_review_screen_title)) },
-        leading = { FloatingAction(AppIcons.ArrowBack, stringResource(R.string.spoken_description_action_previous), onClickBack) },
         trailing = {
             Box {
                 var showMenu by remember { mutableStateOf(false) }

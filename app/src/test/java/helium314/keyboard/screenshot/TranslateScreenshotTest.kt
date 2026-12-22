@@ -14,6 +14,7 @@ import helium314.keyboard.ShadowInputMethodService
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.keyboard.internal.KeyboardIconsSet
 import helium314.keyboard.latin.LatinIME
+import helium314.keyboard.latin.ui.checkScreen
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -133,6 +134,9 @@ class TranslateScreenshotTest : ScreenshotBase() {
                 ShadowLooper.idleMainLooper(500, TimeUnit.MILLISECONDS)
                 ShadowLooper.idleMainLooper()
                 captureScreenRoboImage("src/test/screenshots/$name.png", roborazziOptions = options)
+                // Now in Android's captureForDevice checks what each picture shows: the kit's checks, right after it.
+                // https://raw.githubusercontent.com/android/nowinandroid/main/core/screenshot-testing/src/main/kotlin/com/google/samples/apps/nowinandroid/core/testing/util/ScreenshotHelper.kt#captureForDevice
+                checkScreen("src/test/screenshots/$name.png")
             } finally {
                 controller.pause().stop().destroy()
             }

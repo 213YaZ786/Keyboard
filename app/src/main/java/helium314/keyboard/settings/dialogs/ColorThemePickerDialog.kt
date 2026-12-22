@@ -5,7 +5,10 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
+import helium314.keyboard.latin.ui.component.rememberHaptics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
@@ -35,7 +38,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import helium314.keyboard.latin.ui.component.WholeText
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import helium314.keyboard.keyboard.ColorSetting
@@ -43,16 +48,13 @@ import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.ColorType
-import helium314.keyboard.latin.common.Links
 import helium314.keyboard.latin.common.decodeBase36
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.getActivity
 import helium314.keyboard.latin.utils.getStringResourceOrName
-import helium314.keyboard.latin.utils.htmlToAnnotated
 import helium314.keyboard.latin.utils.prefs
-import helium314.keyboard.latin.utils.withHtmlLink
 import helium314.keyboard.latin.utils.DeleteButton
 import helium314.keyboard.latin.utils.EditButton
 import helium314.keyboard.settings.Setting
@@ -121,6 +123,7 @@ fun ColorThemePickerDialog(
                 LazyColumn(
                     state = state,
                     modifier = Modifier
+                        .selectableGroup()
                         .softTopEdge({ 0.dp }, { if (state.canScrollBackward) 1f else 0f })
                         .softBottomEdge({ 0.dp }, { if (state.canScrollForward) 1f else 0f }),
                 ) {
@@ -148,11 +151,6 @@ fun ColorThemePickerDialog(
         ConfirmationDialog(
             onDismissRequest = { showLoadDialog = false },
             title = { Text(stringResource(R.string.load)) },
-            content = {
-                val link = stringResource(R.string.discussion_section_link).withHtmlLink(Links.CUSTOM_COLORS)
-                val text = stringResource(R.string.get_colors_message, link)
-                Text(text.htmlToAnnotated())
-            },
             onConfirmed = {
                 val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
                     .addCategory(Intent.CATEGORY_OPENABLE)
@@ -175,25 +173,25 @@ fun ColorThemePickerDialog(
         InfoDialog(stringResource(R.string.file_read_error)) { errorDialog = false } // todo: text (not always a file)
 }
 
+// The field as Material's sample, on a TextFieldState (the value based field never let this list idle):
+// https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/samples/src/main/java/androidx/compose/material3/samples/TextFieldSamples.kt#SimpleTextFieldSample
 @Composable
 private fun AddColorRow(onDismissRequest: () -> Unit, userColors: Collection<String>, targetScreen: String, prefKey: String) {
-    var textValue by remember { mutableStateOf(TextFieldValue()) }
+    val textState = rememberTextFieldState()
     val prefs = LocalContext.current.prefs()
     val defaultName = KeyboardTheme.getUnusedThemeName(stringResource(R.string.theme_name_user), prefs)
-    val textEmpty = textValue.text.isEmpty()
-    val currentName = if (textEmpty) defaultName else textValue.text
-    val label: @Composable (() -> Unit)? = if (textEmpty) { { Text(defaultName) } } else null
+    val textEmpty = textState.text.isEmpty()
+    val currentName = if (textEmpty) defaultName else textState.text.toString()
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.padding(start = 10.dp)
     ) {
         Icon(painterResource(R.drawable.ic_plus), stringResource(R.string.add))
         TextField(
-            value = textValue,
-            onValueChange = { textValue = it },
+            state = textState,
+            lineLimits = TextFieldLineLimits.SingleLine,
             modifier = Modifier.weight(1f),
-            singleLine = true,
-            label = label,
+            label = if (textEmpty) { { WholeText(defaultName, LocalTextStyle.current) } } else null,
             textStyle = contentTextDirectionStyle,
         )
         EditButton(currentName.isNotBlank() && currentName !in userColors) {
@@ -210,30 +208,33 @@ private fun AddColorRow(onDismissRequest: () -> Unit, userColors: Collection<Str
 private fun ColorItemRow(onDismissRequest: () -> Unit, item: String, isSelected: Boolean, isUser: Boolean, targetScreen: String, prefKey: String) {
     val ctx = LocalContext.current
     val prefs = ctx.prefs()
+    val haptics = rememberHaptics()
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
+        // https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/samples/src/main/java/androidx/compose/material3/samples/RadioButtonSamples.kt#RadioGroupSample
         modifier = Modifier
-            .clickable {
-                onDismissRequest()
-                prefs.edit {putString(prefKey, item)}
-                KeyboardSwitcher.getInstance().setThemeNeedsReload()
-            }
-            .padding(start = 6.dp)
-            .heightIn(min = 40.dp)
+            .selectable(
+                selected = isSelected,
+                onClick = {
+                    haptics.tick()
+                    onDismissRequest()
+                    prefs.edit { putString(prefKey, item) }
+                    KeyboardSwitcher.getInstance().setThemeNeedsReload()
+                },
+                role = Role.RadioButton,
+            )
+            .padding(start = 16.dp)
+            .heightIn(min = 48.dp)
     ) {
         GlassRadio( // Keyboard: the glass radio of Modules
             selected = isSelected,
-            onClick = {
-                onDismissRequest()
-                prefs.edit { putString(prefKey, item) }
-                KeyboardSwitcher.getInstance().setThemeNeedsReload()
-            }
+            onClick = null,
         )
         Text(
             text = item.getStringResourceOrName("theme_name_", ctx),
             style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).padding(start = 8.dp),
         )
         if (isUser) {
             var showDialog by remember { mutableStateOf(false) }

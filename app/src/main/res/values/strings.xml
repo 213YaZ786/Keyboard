@@ -66,6 +66,11 @@
     <string name="settings_category_experimental">Experimental</string>
     <!-- Settings category title for Appearance & Layout/Misc -->
     <string name="settings_category_miscellaneous">Miscellaneous</string>
+    <!-- Keyboard: headings of the appearance page, and the last theme tile -->
+    <string name="settings_category_icons">Icons</string>
+    <string name="settings_category_size">Size</string>
+    <string name="settings_category_text">Text</string>
+    <string name="theme_custom">Custom</string>
     <!-- Option for enabling or disabling the split keyboard layout in portrait mode.-->
     <string name="enable_split_keyboard">Enable split keyboard</string>
     <!-- Option for setting distance for split keyboard in portrait mode -->

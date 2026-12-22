@@ -5,6 +5,8 @@ import android.content.Context
 import android.os.Build
 import android.view.inputmethod.InputMethodSubtype
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -101,8 +103,12 @@ private fun SubtypeRow(subtype: InputMethodSubtype, isEnabled: Boolean) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
         }
+        // two targets on the row (open, on/off): the switch named, as Material's sample
+        // https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/samples/src/main/java/androidx/compose/material3/samples/SwitchSamples.kt#SwitchWithThumbIconSample
+        val name = subtype.displayName()
         GlassSwitch( // Keyboard: the glass switch of Modules
             checked = isEnabled,
+            modifier = Modifier.semantics { contentDescription = name },
             onCheckedChange = {
                 if (it && !dictsAvailable(subtype.locale(), ctx))
                     showNoDictDialog = true

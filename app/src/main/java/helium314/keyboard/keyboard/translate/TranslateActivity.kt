@@ -14,6 +14,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,7 +46,11 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import kotlinx.coroutines.flow.drop
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -319,7 +325,9 @@ class TranslateActivity : ComponentActivity() {
                     // corners by role, https://github.com/androidx/androidx/blob/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Shapes.kt
                     .clip(MaterialTheme.shapes.extraLarge.copy(bottomStart = CornerSize(0), bottomEnd = CornerSize(0)))
                     .glassGround(LocalGlass.current, scheme.background)
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { },
+                    // taps on the panel stop here, not on the scrim; no semantics, it is no button
+                    // https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/ModalBottomSheet.kt
+                    .pointerInput(Unit) { detectTapGestures { } },
                 contentAlignment = Alignment.TopCenter
             ) {
                 Column(
@@ -334,11 +342,17 @@ class TranslateActivity : ComponentActivity() {
                     val fieldZone: @Composable (Modifier) -> Unit = { modifier ->
                         ZoneSurface(shape = MaterialTheme.shapes.large, modifier = modifier) {
                             Box(Modifier.padding(horizontal = 16.dp, vertical = if (compact) 8.dp else 12.dp)) {
-                                if (text.isEmpty())
-                                    Text(stringResource(R.string.translate_hint), color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
+                                // the hint in the field's decorator, so it names the field
                                 // https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/foundation/foundation/src/commonMain/kotlin/androidx/compose/foundation/text/BasicTextField.kt#BasicTextField
                                 BasicTextField(
                                     state = textState,
+                                    decorator = { innerTextField ->
+                                        Box {
+                                            if (text.isEmpty())
+                                                Text(stringResource(R.string.translate_hint), color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
+                                            innerTextField()
+                                        }
+                                    },
                                     modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
                                     textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface, textDirection = TextDirection.Content),
                                     cursorBrush = SolidColor(scheme.primary),
@@ -445,17 +459,38 @@ class TranslateActivity : ComponentActivity() {
     }
 
     /**
-     * A language pill: a glass zone (ZoneSurface) with the chosen one on the accent, 48 dp high.
-     * The selected state and its semantics as Material 3's FilterChip, drawn in glass instead
-     * https://cs.android.com/androidx/platform/frameworks/support/+/androidx-main:compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/Chip.kt
+     * A language pill, 48 dp high: a glass zone (ZoneSurface), and the chosen one as Material 3's selected FilterChip,
+     * filled secondaryContainer, its label onSecondaryContainer, a check as leadingIcon at FilterChipDefaults.IconSize.
+     * https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/samples/src/main/java/androidx/compose/material3/samples/ChipSamples.kt#FilterChipSample
+     * not ported: FilterChipSample (platform: the pill keeps our glass shape and height; its selected state, onClick,
+     * label and leadingIcon come over here)
      */
     @Composable
-    private fun Pill(label: String, chosen: Boolean, height: Dp, onClick: () -> Unit) {
-        ZoneSurface(shape = CircleShape, accent = chosen, modifier = Modifier.semantics { selected = chosen }, onClick = onClick) {
-            Box(Modifier.heightIn(min = height).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+    private fun Pill(label: String, selected: Boolean, height: Dp, onClick: () -> Unit) {
+        val modifier = Modifier.semantics { this.selected = selected }
+        val content: @Composable () -> Unit = {
+            Row(
+                Modifier.heightIn(min = height).padding(horizontal = 18.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (selected) Icon(
+                    painterResource(R.drawable.ic_setup_check),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
                 Text(label, style = MaterialTheme.typography.labelLarge)
             }
         }
+        if (selected) Surface(
+            onClick = onClick,
+            modifier = modifier,
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            content = content
+        )
+        else ZoneSurface(shape = CircleShape, modifier = modifier, onClick = onClick, content = content)
     }
 
     /** Under the field: nothing to translate, Translator at work, the translation, or why there is none. */

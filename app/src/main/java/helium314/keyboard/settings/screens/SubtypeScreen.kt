@@ -5,6 +5,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import helium314.keyboard.settings.WithSmallTitle
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import helium314.keyboard.latin.ui.component.rememberHaptics
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -207,20 +211,31 @@ fun SubtypeScreen(
                     val checked = currentSubtype.getExtraValueOf(ExtraValue.LOCALIZED_NUMBER_ROW)?.toBoolean()
                     SubtypeSection(stringResource(R.string.number_row)) {
                         ActionRow {
-                            Text(stringResource(R.string.localized_number_row),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(start = 10.dp)
+                            val haptics = rememberHaptics()
+                            val on = checked ?: prefs.getBoolean(
+                                Settings.PREF_LOCALIZED_NUMBER_ROW,
+                                Defaults.PREF_LOCALIZED_NUMBER_ROW
                             )
-                            GlassSwitch( // Keyboard: the glass switch of Modules
-                                checked = checked ?: prefs.getBoolean(
-                                    Settings.PREF_LOCALIZED_NUMBER_ROW,
-                                    Defaults.PREF_LOCALIZED_NUMBER_ROW
-                                ),
-                                onCheckedChange = {
-                                    setCurrentSubtype(currentSubtype.with(ExtraValue.LOCALIZED_NUMBER_ROW, it.toString()))
-                                }
-                            )
+                            // https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/samples/src/main/java/androidx/compose/material3/samples/CheckboxSamples.kt#CheckboxWithTextSample
+                            Row(
+                                Modifier.weight(1f)
+                                    .toggleable(value = on, role = Role.Switch) {
+                                        haptics.toggle(it)
+                                        setCurrentSubtype(currentSubtype.with(ExtraValue.LOCALIZED_NUMBER_ROW, it.toString()))
+                                    }
+                                    .heightIn(min = 48.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(stringResource(R.string.localized_number_row),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(start = 10.dp)
+                                )
+                                GlassSwitch( // Keyboard: the glass switch of Modules
+                                    checked = on,
+                                    onCheckedChange = null
+                                )
+                            }
                             DefaultButton(checked == null) {
                                 setCurrentSubtype(currentSubtype.without(ExtraValue.LOCALIZED_NUMBER_ROW))
                             }
@@ -378,13 +393,19 @@ private fun PopupOrderDialog(
         title = { Text(title) },
         displayItem = { item ->
             var checked by rememberSaveable { mutableStateOf(item.state) }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            val haptics = rememberHaptics()
+            // https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/samples/src/main/java/androidx/compose/material3/samples/CheckboxSamples.kt#CheckboxWithTextSample
+            Row(
+                Modifier.toggleable(value = checked, role = Role.Switch) { haptics.toggle(it); item.state = it; checked = it }
+                    .heightIn(min = 48.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 KeyboardIconsSet.instance.GetIconOrEmpty(item.name)
                 val text = item.name.lowercase().getStringResourceOrName("popup_keys_", ctx)
                 Text(text, Modifier.weight(1f))
                 GlassSwitch( // Keyboard: the glass switch of Modules
                     checked = checked,
-                    onCheckedChange = { item.state = it; checked = it }
+                    onCheckedChange = null
                 )
             }
         },

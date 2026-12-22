@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.settings.dialogs
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
+import helium314.keyboard.latin.ui.component.rememberHaptics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
@@ -46,6 +49,7 @@ fun <T: Any> ListPickerDialog(
     onDefault: (() -> Unit)? = null,
 ) {
     var selected by remember { mutableStateOf(selectedItem) }
+    val haptics = rememberHaptics()
     val state = rememberLazyListState()
 
     LaunchedEffect(selectedItem) {
@@ -69,6 +73,7 @@ fun <T: Any> ListPickerDialog(
                 LazyColumn(
                     state = state,
                     modifier = Modifier
+                        .selectableGroup()
                         .softTopEdge({ 0.dp }, { if (state.canScrollBackward) 1f else 0f })
                         .softBottomEdge({ 0.dp }, { if (state.canScrollForward) 1f else 0f }),
                 ) {
@@ -76,27 +81,27 @@ fun <T: Any> ListPickerDialog(
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(16.dp),
                             verticalAlignment = Alignment.CenterVertically,
+                            // https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/samples/src/main/java/androidx/compose/material3/samples/RadioButtonSamples.kt#RadioGroupSample
                             modifier = Modifier
-                                .clickable {
-                                    if (confirmImmediately) {
-                                        onDismissRequest()
-                                        onItemSelected(item)
-                                    }
-                                    selected = item
-                                }
-                                .padding(horizontal = if (showRadioButtons) 8.dp else 16.dp)
-                                .heightIn(min = 40.dp)
-                        ) {
-                            if (showRadioButtons)
-                                GlassRadio( // Keyboard: the glass radio of Modules
+                                .selectable(
                                     selected = selected == item,
                                     onClick = {
+                                        haptics.tick()
                                         if (confirmImmediately) {
                                             onDismissRequest()
                                             onItemSelected(item)
                                         }
                                         selected = item
-                                    }
+                                    },
+                                    role = if (showRadioButtons) Role.RadioButton else null,
+                                )
+                                .padding(horizontal = 16.dp)
+                                .heightIn(min = 48.dp)
+                        ) {
+                            if (showRadioButtons)
+                                GlassRadio( // Keyboard: the glass radio of Modules
+                                    selected = selected == item,
+                                    onClick = null,
                                 )
                             Text(
                                 text = getItemName(item),

@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.settings.dialogs
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
+import helium314.keyboard.latin.ui.component.rememberHaptics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
@@ -31,7 +34,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import helium314.keyboard.keyboard.KeyboardSwitcher
@@ -100,6 +104,7 @@ fun LayoutPickerDialog(
                 LazyColumn(
                     state = state,
                     modifier = Modifier
+                        .selectableGroup()
                         .softTopEdge({ 0.dp }, { if (state.canScrollBackward) 1f else 0f })
                         .softBottomEdge({ 0.dp }, { if (state.canScrollForward) 1f else 0f }),
                 ) {
@@ -137,23 +142,25 @@ fun LayoutPickerDialog(
     }
 }
 
+// The field as Material's sample, on a TextFieldState (as ColorThemePickerDialog's AddColorRow):
+// https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/samples/src/main/java/androidx/compose/material3/samples/TextFieldSamples.kt#SimpleTextFieldSample
 @Composable
 private fun AddLayoutRow(onNewLayout: (String) -> Unit, layoutType: LayoutType, userLayouts: Collection<String>) {
-    var textValue by remember { mutableStateOf(TextFieldValue()) }
+    val textState = rememberTextFieldState()
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.padding(start = 10.dp)
     ) {
         Icon(painterResource(R.drawable.ic_plus), stringResource(R.string.add))
         TextField(
-            value = textValue,
-            onValueChange = { textValue = it },
+            state = textState,
+            lineLimits = TextFieldLineLimits.SingleLine,
             modifier = Modifier.weight(1f),
-            singleLine = true,
             textStyle = contentTextDirectionStyle,
         )
-        EditButton(textValue.text.isNotEmpty() && LayoutUtilsCustom.getLayoutName(textValue.text, layoutType) !in userLayouts) {
-            onNewLayout(textValue.text)
+        val name = textState.text.toString()
+        EditButton(name.isNotEmpty() && LayoutUtilsCustom.getLayoutName(name, layoutType) !in userLayouts) {
+            onNewLayout(name)
         }
     }
 }
@@ -170,31 +177,34 @@ private fun LayoutItemRow(
 ) {
     val ctx = LocalContext.current
     val prefs = ctx.prefs()
+    val haptics = rememberHaptics()
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
+        // https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/samples/src/main/java/androidx/compose/material3/samples/RadioButtonSamples.kt#RadioGroupSample
         modifier = Modifier
-            .clickable {
-                onDismissRequest()
-                Settings.writeDefaultLayoutName(layoutName, layoutType, prefs)
-                KeyboardSwitcher.getInstance().setThemeNeedsReload()
-            }
-            .padding(start = 6.dp)
-            .heightIn(min = 40.dp)
+            .selectable(
+                selected = isSelected,
+                onClick = {
+                    haptics.tick()
+                    onDismissRequest()
+                    Settings.writeDefaultLayoutName(layoutName, layoutType, prefs)
+                    KeyboardSwitcher.getInstance().setThemeNeedsReload()
+                },
+                role = Role.RadioButton,
+            )
+            .padding(start = 16.dp)
+            .heightIn(min = 48.dp)
     ) {
         GlassRadio( // Keyboard: the glass radio of Modules
             selected = isSelected,
-            onClick = {
-                onDismissRequest()
-                Settings.writeDefaultLayoutName(layoutName, layoutType, prefs)
-                KeyboardSwitcher.getInstance().setThemeNeedsReload()
-            }
+            onClick = null,
         )
         Text(
             text = if (isCustom) LayoutUtilsCustom.getDisplayName(layoutName)
                 else layoutName.getStringResourceOrName("layout_", ctx),
             style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).padding(start = 8.dp),
         )
         if (isCustom) {
             var showDeleteDialog by remember { mutableStateOf(false) }

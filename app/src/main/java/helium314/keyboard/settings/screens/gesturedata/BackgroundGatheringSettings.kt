@@ -9,6 +9,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import helium314.keyboard.latin.ui.component.rememberHaptics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -108,26 +111,15 @@ fun BackgroundGatheringSettings() {
     var showFirstStartDialog by remember { mutableStateOf(false) }
     var showNoDictDialog by remember { mutableStateOf(false) }
     var packageInfos by remember { mutableStateOf(emptyList<Triple<String, String, Drawable?>>()) }
+    val haptics = rememberHaptics()
+    // HeliBoard's switch handler, on the whole row
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/main/app/src/main/java/helium314/keyboard/settings/screens/gesturedata/BackgroundGatheringSettings.kt#L107-L135
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
         modifier = Modifier
-            .clickable { backgroundGathering = !backgroundGathering }
-            .fillMaxWidth()
-    ) {
-        Column {
-            Text(stringResource(R.string.gesture_data_background_gathering_switch))
-            // only use installed apps to avoid miscounting
-            val filteredAppExclusionCount = getAppExclusions(ctx).count { ex -> packageInfos.any { it.first == ex } }
-            val allowedCount = if (getAppIncludeByDefault(ctx)) packageInfos.size - filteredAppExclusionCount
-                else filteredAppExclusionCount
-            val allowedCountText = if (packageInfos.isEmpty()) "" else allowedCount.toString()
-            // bodyMedium, 14 sp: https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/TypeScaleTokens.kt#BodyMediumSize
-            Text(stringResource(R.string.gesture_data_background_gathering_allowed_apps, allowedCountText), style = MaterialTheme.typography.bodyMedium)
-        }
-        GlassSwitch( // Keyboard: the glass switch of Modules
-            checked = backgroundGathering,
-            onCheckedChange = {
+            .toggleable(value = backgroundGathering, role = Role.Switch) {
+                haptics.toggle(it)
                 if (!GestureDataGatheringSettings.hasBackgroundGatheringPref(ctx.prefs()))
                     showFirstStartDialog = true
                 if (it) {
@@ -139,21 +131,37 @@ fun BackgroundGatheringSettings() {
                 backgroundGathering = it
                 GestureDataGatheringSettings.setBackgroundGatheringEnabled(ctx.prefs(), it)
             }
-        )
+            .fillMaxWidth()
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.gesture_data_background_gathering_switch))
+            // only use installed apps to avoid miscounting
+            val filteredAppExclusionCount = getAppExclusions(ctx).count { ex -> packageInfos.any { it.first == ex } }
+            val allowedCount = if (getAppIncludeByDefault(ctx)) packageInfos.size - filteredAppExclusionCount
+                else filteredAppExclusionCount
+            val allowedCountText = if (packageInfos.isEmpty()) "" else allowedCount.toString()
+            // bodyMedium, 14 sp: https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/TypeScaleTokens.kt#BodyMediumSize
+            Text(stringResource(R.string.gesture_data_background_gathering_allowed_apps, allowedCountText), style = MaterialTheme.typography.bodyMedium)
+        }
+        GlassSwitch(checked = backgroundGathering, onCheckedChange = null) // Keyboard: the glass switch of Modules
     }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
         modifier = Modifier
-            .clickable { backgroundGatheringManuelSave = !backgroundGatheringManuelSave }
+            .toggleable(value = backgroundGatheringManuelSave, role = Role.Switch) {
+                haptics.toggle(it)
+                backgroundGatheringManuelSave = it
+                GestureDataGatheringSettings.setDiscardByDefault(ctx, it)
+            }
             .fillMaxWidth()
     ) {
-        Column {
+        Column(Modifier.weight(1f)) {
             Text(stringResource(R.string.gesture_data_background_gathering_manual_save))
             // bodyMedium, 14 sp: https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/TypeScaleTokens.kt#BodyMediumSize
             Text(stringResource(R.string.gesture_data_background_gathering_manual_save_summary), style = MaterialTheme.typography.bodyMedium)
         }
-        GlassSwitch(backgroundGatheringManuelSave, { backgroundGatheringManuelSave = it; GestureDataGatheringSettings.setDiscardByDefault(ctx, it) }) // Keyboard: the glass switch of Modules
+        GlassSwitch(backgroundGatheringManuelSave, null) // Keyboard: the glass switch of Modules
     }
     ButtonWithText(stringResource(R.string.gesture_data_background_gathering_info), Modifier.fillMaxWidth()) { showInfoDialog = true }
     ButtonWithText(stringResource(R.string.gesture_data_background_excluded_words_button), Modifier.fillMaxWidth()) { showExcludedWordsDialog = true }
@@ -262,10 +270,14 @@ fun BackgroundGatheringSettings() {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().toggleable(value = defaultInclude, role = Role.Switch) {
+                        haptics.toggle(it)
+                        defaultInclude = it
+                        GestureDataGatheringSettings.setAppIncludeByDefault(ctx, it)
+                    }
                 ) {
-                    Text(stringResource(R.string.gesture_data_background_apps_include_default))
-                    GlassSwitch(checked = defaultInclude, onCheckedChange = { defaultInclude = it; GestureDataGatheringSettings.setAppIncludeByDefault(ctx, it) }) // Keyboard: the glass switch of Modules
+                    Text(stringResource(R.string.gesture_data_background_apps_include_default), Modifier.weight(1f))
+                    GlassSwitch(checked = defaultInclude, onCheckedChange = null) // Keyboard: the glass switch of Modules
                 }
                 TextField(
                     value = filter,

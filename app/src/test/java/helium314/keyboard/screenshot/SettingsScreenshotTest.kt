@@ -51,6 +51,7 @@ import helium314.keyboard.latin.ui.component.SettingsSwitchTile
 import helium314.keyboard.latin.ui.component.SettingsTile
 import helium314.keyboard.latin.ui.component.SettingsTileGrid
 import helium314.keyboard.settings.dialogs.ThreeButtonAlertDialog
+import helium314.keyboard.settings.dialogs.ColorThemePickerDialog
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
@@ -197,6 +198,41 @@ class SettingsScreenshotTest : ScreenshotBase() {
             title = { Text("Title") },
             content = { Text("One line of text") }
         )
+    }
+
+    // Colors' picker alone, its Setting as AppearanceScreen builds it, one state per test as Now in Android's:
+    // https://raw.githubusercontent.com/android/nowinandroid/main/feature/foryou/impl/src/test/kotlin/com/google/samples/apps/nowinandroid/feature/foryou/impl/ForYouScreenScreenshotTests.kt#ForYouScreenScreenshotTests
+    @Test
+    fun colorsPicker() = captureMultiDevice("settings_colors_picker", window = true) {
+        ColorThemePickerDialog(
+            onDismissRequest = {},
+            setting = Setting(LocalContext.current, Settings.PREF_THEME_COLORS, R.string.theme_colors) {},
+            isNight = false,
+            default = Defaults.PREF_THEME_COLORS
+        )
+    }
+
+    // Point 60: Colors' picker with its Load confirmation opened over it, one state per test as Now in Android's:
+    // https://raw.githubusercontent.com/android/nowinandroid/main/feature/foryou/impl/src/test/kotlin/com/google/samples/apps/nowinandroid/feature/foryou/impl/ForYouScreenScreenshotTests.kt#ForYouScreenScreenshotTests
+    @Test
+    fun colorsLoadStack() = captureColorsLoadStack("settings_colors_load_stack")
+
+    // The real ColorThemePickerDialog, its Setting as AppearanceScreen builds it, then Load tapped.
+    private fun captureColorsLoadStack(screenshotName: String) {
+        // held: the page does not rest once Load is open, the clock is moved by hand.
+        captureMultiDevice(screenshotName, window = true, held = true, interact = {
+            compose.onNodeWithText(compose.activity.getString(R.string.load)).performClick()
+            settle(held = true)
+            // Paused looper: idled so the Load window attaches and draws, https://robolectric.org/blog/2019/06/04/paused-looper/
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        }) {
+            ColorThemePickerDialog(
+                onDismissRequest = {},
+                setting = Setting(LocalContext.current, Settings.PREF_THEME_COLORS, R.string.theme_colors) {},
+                isNight = false,
+                default = Defaults.PREF_THEME_COLORS
+            )
+        }
     }
 
     // Points 52 and 54: one test per state, as forYouScreenPopulatedFeed and forYouScreenTopicSelection:

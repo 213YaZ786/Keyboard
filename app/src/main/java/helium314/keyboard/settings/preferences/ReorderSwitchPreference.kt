@@ -2,6 +2,11 @@
 package helium314.keyboard.settings.preferences
 
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import helium314.keyboard.latin.ui.component.rememberHaptics
 import helium314.keyboard.latin.ui.component.GlassSwitch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,7 +57,13 @@ fun ReorderSwitchPreference(setting: Setting, default: String) {
             title = { Text(setting.title) },
             displayItem = { item ->
                 var checked by rememberSaveable { mutableStateOf(item.state) }
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                val haptics = rememberHaptics()
+                // https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/samples/src/main/java/androidx/compose/material3/samples/CheckboxSamples.kt#CheckboxWithTextSample
+                Row(
+                    Modifier.toggleable(value = checked, role = Role.Switch) { haptics.toggle(it); item.state = it; checked = it }
+                        .heightIn(min = 48.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     KeyboardIconsSet.instance.GetIconOrEmpty(item.name)
                     val text = item.name.lowercase().getStringResourceOrName("", ctx)
                     val actualText = if (text != item.name.lowercase()) text
@@ -60,7 +71,7 @@ fun ReorderSwitchPreference(setting: Setting, default: String) {
                     Text(actualText, Modifier.weight(1f))
                     GlassSwitch( // Keyboard: the glass switch of Modules
                         checked = checked,
-                        onCheckedChange = { item.state = it; checked = it }
+                        onCheckedChange = null
                     )
                 }
             },

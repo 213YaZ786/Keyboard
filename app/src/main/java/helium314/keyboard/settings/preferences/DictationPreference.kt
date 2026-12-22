@@ -40,8 +40,8 @@ fun DictationPreference(name: String) {
         if (!newValue) setVoiceKey(prefs, Settings.PREF_PINNED_TOOLBAR_KEYS, defaultPinnedToolbarPref, false)
         KeyboardSwitcher.getInstance().setThemeNeedsReload()
     }
-    Preference(name = name, onClick = { switched(!on) }) {
-        GlassSwitch(checked = on, onCheckedChange = { switched(it) })
+    Preference(name = name, onClick = { switched(!on) }, checked = on) {
+        GlassSwitch(checked = on, onCheckedChange = null)
     }
 }
 

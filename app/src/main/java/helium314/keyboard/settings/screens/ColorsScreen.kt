@@ -11,6 +11,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -197,12 +199,14 @@ fun ColorsScreen(
                             }
                     }
                     if (colorSetting.auto != null)
+                        // two targets on the row (pick, automatic): the switch named, as Material's sample
+                        // https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/samples/src/main/java/androidx/compose/material3/samples/SwitchSamples.kt#SwitchWithThumbIconSample
                         GlassSwitch(colorSetting.auto, onCheckedChange = { checked -> // Keyboard: the glass switch of Modules
                             val oldUserColors = KeyboardTheme.readUserColors(prefs, newThemeName.text)
                             val newUserColors = (oldUserColors + ColorSetting(colorSetting.name, checked, colorSetting.color))
                                 .reversed().distinctBy { it.displayName }
                             KeyboardTheme.writeUserColors(prefs, newThemeName.text, newUserColors)
-                        })
+                        }, modifier = Modifier.semantics { contentDescription = colorSetting.displayName })
                 }
         }
     )

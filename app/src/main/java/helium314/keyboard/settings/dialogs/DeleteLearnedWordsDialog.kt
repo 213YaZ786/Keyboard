@@ -4,7 +4,9 @@ package helium314.keyboard.settings.dialogs
 import android.content.Context
 import android.provider.UserDictionary
 import android.widget.Toast
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -51,7 +53,9 @@ fun DeleteLearnedWordsDialog(onDismissRequest: () -> Unit) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp).clickable { alsoPersonal = !alsoPersonal }
+                    // https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/samples/src/main/java/androidx/compose/material3/samples/CheckboxSamples.kt#CheckboxWithTextSample
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 48.dp)
+                        .toggleable(value = alsoPersonal, role = Role.Checkbox) { alsoPersonal = it }
                 ) {
                     GlassCheck(alsoPersonal, null)
                     Text(stringResource(R.string.delete_learned_words_personal))

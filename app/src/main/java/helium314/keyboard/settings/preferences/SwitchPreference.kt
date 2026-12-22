@@ -70,11 +70,12 @@ fun SwitchPreference(
         name = name,
         onClick = { switched(!value) },
         modifier = modifier,
-        description = description
+        description = description,
+        checked = value
     ) {
         GlassSwitch( // Keyboard: the glass switch of Modules
             checked = value,
-            onCheckedChange = { switched(it) },
+            onCheckedChange = null,
         )
     }
 }

@@ -235,10 +235,9 @@ fun <T: Any?> SearchScreen(
         if (showSearch || searchText.text.isNotEmpty()) setShowSearch(false)
         else onClickBack()
     }
-    val backLabel = stringResource(R.string.spoken_description_action_previous)
     val searchLabel = stringResource(R.string.label_search_key)
     // Keyboard: no bar. The content takes the whole window and scrolls under a FloatingTop (the title in a pill,
-    // back and search as round panes of glass), inside a FloatingFrame, as Calculator's SettingsScreen.
+    // search as a round pane of glass, no back arrow: Android's Back), inside a FloatingFrame, as Calculator's SettingsScreen.
     val pageScroll = rememberScrollState()
     val resultsScroll = androidx.compose.foundation.lazy.rememberLazyListState()
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
@@ -247,16 +246,13 @@ fun <T: Any?> SearchScreen(
                 bottom = 0.dp,
                 scroll = if (searchText.text.isBlank() && content != null) pageScroll else resultsScroll,
                 top = {
-                    val back: @Composable () -> Unit = {
-                        FloatingAction(AppIcons.ArrowBack, backLabel, { if (showSearch) setShowSearch(false) else onClickBack() })
-                    }
                     val action: @Composable () -> Unit = {
                         // a screen's own action takes the place of the search, as a FloatingAction of its own
                         if (icon == null) FloatingAction(AppIcons.Search, searchLabel, { setShowSearch(!showSearch) })
                         else icon()
                     }
                     // The search field takes the title's place, as AppBarWithSearch's field takes the bar's: the chip and
-                    // the pill cross-fade in the centre slot, the back action stays, the closing one is the pill's cross.
+                    // the pill cross-fade in the centre slot, the closing action is the pill's cross (or Back).
                     // https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/SearchBar.kt#AppBarWithSearch
                     val center: @Composable () -> Unit = {
                         // https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/SearchBar.kt#AnimationForContentFadeInSpec
@@ -293,9 +289,9 @@ fun <T: Any?> SearchScreen(
                             .onSizeChanged { if (!showSearch) closedHeight = it.height }
                     ) {
                         if (menu == null)
-                            FloatingTop(title = null, center = center, leading = back, trailing = if (showSearch) null else action)
+                            FloatingTop(title = null, center = center, trailing = if (showSearch) null else action)
                         else
-                            TopWithMenu(center = center, leading = back, action = action, menu = menu, open = showSearch)
+                            TopWithMenu(center = center, action = action, menu = menu, open = showSearch)
                     }
                 }
             ) { padding ->
@@ -360,7 +356,8 @@ private fun TitleChip(title: @Composable () -> Unit) {
         CompositionLocalProvider(LocalTextStyle provides MaterialTheme.typography.titleMedium.copy(color = MaterialTheme.colorScheme.primary)) {
             // SearchPill's field height: bodyLarge's line height plus its vertical padding, 14 dp twice (its decorationBox)
             val fieldHeight = with(LocalDensity.current) { MaterialTheme.typography.bodyLarge.lineHeight.toDp() } + 28.dp
-            Box(Modifier.heightIn(min = fieldHeight).padding(horizontal = 18.dp, vertical = 10.dp), contentAlignment = Alignment.Center) { title() }
+            // fills the pill's width, so the name is centred with glass effects on (a Box, which passes no minimum) as off (a Surface)
+            Box(Modifier.fillMaxWidth().heightIn(min = fieldHeight).padding(horizontal = 18.dp, vertical = 10.dp), contentAlignment = Alignment.Center) { title() }
         }
     }
 }
@@ -373,7 +370,6 @@ private fun TitleChip(title: @Composable () -> Unit) {
 @Composable
 private fun TopWithMenu(
     center: @Composable () -> Unit,
-    leading: @Composable () -> Unit,
     action: @Composable () -> Unit,
     menu: List<Pair<String, () -> Unit>>,
     open: Boolean // the search field is open: it takes the centre and the actions are not drawn
@@ -383,7 +379,7 @@ private fun TopWithMenu(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(Modifier.width(side).height(TopActionSize), contentAlignment = Alignment.CenterStart) { leading() }
+        Spacer(Modifier.width(side)) // the actions' room on this side too, so the name stays centred
         Box(Modifier.weight(1f).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) { center() }
         Row(Modifier.width(side), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
             if (!open) action()

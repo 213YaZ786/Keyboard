@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -317,7 +318,9 @@ fun PillMenu(state: PillMenuState, items: List<PillItem>, @Suppress("UNUSED_PARA
                                     // from ArrowPopup's pivot.
                                     transformOrigin = if (beside) pivot else TransformOrigin(0.5f, if (lifted) 0f else 0.5f)
                                 }
-                                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
+                                // A tap on the pane is consumed so the scrim behind does not close, by no control: TalkBack
+                                // finds no unnamed button here.
+                                .pointerInput(Unit) { detectTapGestures { } }
                                 .verticalScroll(rememberScrollState())
                                 // Room inside the scroll's clip for the groups' shadows, above the first and under the last.
                                 .padding(vertical = PANE_SHADOW_ROOM),

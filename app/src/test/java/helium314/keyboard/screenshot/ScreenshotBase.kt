@@ -20,6 +20,7 @@ import com.github.takahirom.roborazzi.captureScreenRoboImage
 import helium314.keyboard.keyboard.KeyboardLayoutSet
 import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.ui.checkScreen
 import helium314.keyboard.latin.ui.glass.LocalGlass
 import helium314.keyboard.latin.ui.glass.glassGround
 import helium314.keyboard.latin.utils.Theme
@@ -39,7 +40,8 @@ import org.robolectric.RuntimeEnvironment
  * reads Glass effects from the preferences as it does in the app, so the `_plain` pictures set the preference first.
  * not ported: captureMultiTheme and generateDescription (Now in Android's Android theme and dynamic colour pairs: Keyboard
  * always takes the phone's Material You colours), DefaultTestDevices' FOLDABLE (none of the suite's variants), and
- * captureForDevice's checkRoboAccessibility (the roborazzi-accessibility-check library is in no sister's build yet).
+ * captureForDevice's checkRoboAccessibility (in app/src/test/java/helium314/keyboard/latin/ui/ScreenChecks.kt#checkScreen,
+ * run by take after each picture).
  */
 abstract class ScreenshotBase {
 
@@ -197,6 +199,9 @@ abstract class ScreenshotBase {
     private fun take(path: String, window: Boolean) {
         if (window) captureScreenRoboImage(path, roborazziOptions = defaultRoborazziOptions)
         else compose.onRoot().captureRoboImage(path, roborazziOptions = defaultRoborazziOptions)
+        // Now in Android's captureForDevice checks what each picture shows: here the kit's checks, right after the capture.
+        // https://raw.githubusercontent.com/android/nowinandroid/main/core/screenshot-testing/src/main/kotlin/com/google/samples/apps/nowinandroid/core/testing/util/ScreenshotHelper.kt#captureForDevice
+        checkScreen(path)
     }
 
     /**
