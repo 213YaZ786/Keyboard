@@ -295,7 +295,8 @@ class GlassKeyDrawable(private val look: GlassLook, private val kind: Kind, cont
          * then glassLookOf (Modules glass/Glass.kt), as the other apps' glass.
          */
         fun lookFor(context: Context, dark: Boolean): GlassLook =
-            glassLookOf(if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context), quiet = true) // Keyboard: quiet glass, the user, 2026-11-01
+            // Keyboard: quiet glass, the user, 2026-11-01. A key keeps its own fill: as a clear card it would lose its shape.
+            glassLookOf(if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context), quiet = true, liquidZones = false)
 
         /**
          * The glass pane for the view of popup keys or more suggestions (Kind.PANEL), its own window.

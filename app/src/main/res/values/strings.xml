@@ -619,7 +619,7 @@ language, hence "No language". -->
     <!-- Message on layout error -->
     <string name="layout_error">Layout error: %s</string>
     <!-- Text hint for editing layout -->
-    <string name="edit_layout">Tap to edit raw layout</string>
+    <string name="edit_layout">Edit raw layout</string>
     <!-- Settings screen title for secondary layouts (functional keys, symbols, numpad, ...) -->
     <string name="settings_screen_secondary_layouts">Secondary layouts</string>
     <!-- Name for functional keys layout -->

@@ -9,6 +9,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -21,7 +22,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -51,8 +51,8 @@ fun LoadingMark(
 ) {
     val body = ImageBitmap.imageResource(R.drawable.key_body)
     val shine = ImageBitmap.imageResource(R.drawable.key_shine)
-    // The launcher icon's own tone (ic_launcher_key), so the mark is the icon by day and by night.
-    val accent = colorResource(android.R.color.system_accent1_500)
+    // The theme's primary colour, so the mark follows the theme by day and by night.
+    val accent = MaterialTheme.colorScheme.primary
     val tint = remember(accent) { ColorFilter.tint(accent, BlendMode.Modulate) }
 
     // androidx's rememberInfiniteTransition and infiniteRepeatable, the loop restarting linearly
