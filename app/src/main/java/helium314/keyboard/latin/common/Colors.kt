@@ -580,8 +580,9 @@ class DefaultColors (
 ) : Colors {
     // Keyboard (point 22): Rounded and Material read 4.5:1 per pair (ensureTextColorsGenerated, above); Glass has no key fill of
     // its own, its text reads on the background
-    // the glass's text lies on a surface of its scheme, lighter than its keys when dark, darker when light: the background's hue at T30 or T80
-    private val mRgb = if (themeStyle != STYLE_GLASS) background else atTone(background, if (prefersDarkGlass(background)) 30.0 else 80.0)
+    // the glass's text lies on a surface of its scheme, lighter than its keys when dark, darker when light: the background's hue at T31 or T79,
+    // the ground under its strongest halo at the worst (ColourContrastTest)
+    private val mRgb = if (themeStyle != STYLE_GLASS) background else atTone(background, if (prefersDarkGlass(background)) 31.0 else 79.0)
     private val mBodyTextColor = if (themeStyle == STYLE_ROUNDED || themeStyle == STYLE_MATERIAL || themeStyle == STYLE_GLASS)
         ensureTextColorsGenerated(mRgb, hasKeyBorders && themeStyle != STYLE_GLASS,
             keyBackground0, funcKey0, keyText0, spaceBar0, spaceBarText0)
@@ -600,7 +601,8 @@ class DefaultColors (
     private val adjustedSuggestionText: Int
     // white on the action key when it reaches 3:1, else its on-colour (actionIconOn)
     private val actionKeyIcon = if (themeStyle == STYLE_ROUNDED || themeStyle == STYLE_MATERIAL) actionIconOn(accent, background) else Color.WHITE
-    private val glassSpaceBarText = ColorUtils.setAlphaComponent(keyText, GLASS_SPACE_BAR_TEXT_ALPHA) // Keyboard
+    // Keyboard: at least its opacity, and the least that reads 4.5:1 on the ground under its strongest halo (Palette's body text)
+    private val glassSpaceBarText = ColorUtils.setAlphaComponent(keyText, spaceBarTextAlpha(keyText, mRgb, mRgb, GLASS_SPACE_BAR_TEXT_ALPHA))
 
     private val backgroundFilter = colorFilter(background)
     private val adjustedBackgroundFilter: ColorFilter

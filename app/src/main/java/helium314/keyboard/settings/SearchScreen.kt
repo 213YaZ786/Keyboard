@@ -40,13 +40,11 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TextFieldDefaults
@@ -63,6 +61,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
@@ -78,12 +79,13 @@ import helium314.keyboard.latin.navigation.ReadableScroll
 import helium314.keyboard.latin.ui.component.EmptyZone
 import helium314.keyboard.latin.ui.component.FloatingAction
 import helium314.keyboard.latin.ui.component.FloatingFrame
-import helium314.keyboard.latin.ui.component.FloatingPane
 import helium314.keyboard.latin.ui.component.FloatingTop
 import helium314.keyboard.latin.ui.component.SearchPill
 import helium314.keyboard.latin.ui.component.TopActionSize
 import helium314.keyboard.latin.ui.component.segmentedShape
+import helium314.keyboard.latin.ui.component.WholeText
 import helium314.keyboard.latin.ui.component.ZoneSurface
+import helium314.keyboard.latin.ui.glass.LocalGlass
 import helium314.keyboard.latin.ui.icon.AppIcons
 import helium314.keyboard.latin.utils.CloseIcon
 import helium314.keyboard.latin.utils.SearchIcon
@@ -123,7 +125,7 @@ fun SearchSettingsScreen(
 ) {
     SearchScreen(
         onClickBack = onClickBack,
-        title = { Text(title, textAlign = TextAlign.Center) },
+        title = { WholeText(title, LocalTextStyle.current) },
         content = {
             if (content != null) content()
             else {
@@ -236,7 +238,7 @@ fun <T: Any?> SearchScreen(
         else onClickBack()
     }
     val searchLabel = stringResource(R.string.label_search_key)
-    // Keyboard: no bar. The content takes the whole window and scrolls under a FloatingTop (the title in a pill,
+    // Keyboard: no bar. The content takes the whole window and scrolls under a FloatingTop (the title bare,
     // search as a round pane of glass, no back arrow: Android's Back), inside a FloatingFrame, as Calculator's SettingsScreen.
     val pageScroll = rememberScrollState()
     val resultsScroll = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -344,21 +346,25 @@ fun <T: Any?> SearchScreen(
 }
 
 /**
- * The screen's name on a small pill of glass, whatever it holds (a text, two lines, a field to type in).
- * Same pane and type as TitlePill in latin/ui/component/FloatingPane.kt.
+ * The screen's name bare on the ground, bold and centred as FloatingTop draws its title, whatever it holds (a text, two
+ * lines). A slot of its own because the search field cross-fades in its place.
+ * https://raw.githubusercontent.com/213YaZ786/Frontr/main/app/src/main/java/com/frontr/app/ui/component/FloatingPane.kt#FloatingTop
+ * not ported: FloatingTop (in app/src/main/java/helium314/keyboard/latin/ui/component/FloatingPane.kt#FloatingTop)
  */
 @Composable
 private fun TitleChip(title: @Composable () -> Unit) {
-    // The chip as tall as the field that takes its place, as AppBarWithSearch's bar keeps the input field's height
-    // https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/SearchBar.kt#AppBarWithSearch
-    FloatingPane(shape = CircleShape) {
-        // Every title in the accent (the user, 2026-10-31), as Modules' SettingsSectionTitle and TitlePill.
-        CompositionLocalProvider(LocalTextStyle provides MaterialTheme.typography.titleMedium.copy(color = MaterialTheme.colorScheme.primary)) {
-            // SearchPill's field height: bodyLarge's line height plus its vertical padding, 14 dp twice (its decorationBox)
-            val fieldHeight = with(LocalDensity.current) { MaterialTheme.typography.bodyLarge.lineHeight.toDp() } + 28.dp
-            // fills the pill's width, so the name is centred with glass effects on (a Box, which passes no minimum) as off (a Surface)
-            Box(Modifier.fillMaxWidth().heightIn(min = fieldHeight).padding(horizontal = 18.dp, vertical = 10.dp), contentAlignment = Alignment.Center) { title() }
-        }
+    CompositionLocalProvider(
+        LocalTextStyle provides MaterialTheme.typography.headlineSmall.copy(
+            color = LocalGlass.current?.headingTint ?: MaterialTheme.colorScheme.primary,
+            textAlign = TextAlign.Center,
+            fontWeight = FontWeight.Bold
+        )
+    ) {
+        // As tall as the field that takes its place, as AppBarWithSearch's bar keeps the input field's height:
+        // SearchPill's, bodyLarge's line height plus its vertical padding, 14 dp twice (its decorationBox)
+        // https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/SearchBar.kt#AppBarWithSearch
+        val fieldHeight = with(LocalDensity.current) { MaterialTheme.typography.bodyLarge.lineHeight.toDp() } + 28.dp
+        Box(Modifier.fillMaxWidth().heightIn(min = fieldHeight).semantics { heading() }, contentAlignment = Alignment.Center) { title() }
     }
 }
 

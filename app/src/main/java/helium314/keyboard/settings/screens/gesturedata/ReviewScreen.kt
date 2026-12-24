@@ -46,7 +46,6 @@ import helium314.keyboard.latin.ui.component.FloatingTop
 import helium314.keyboard.latin.ui.component.GlassMenu
 import helium314.keyboard.latin.ui.component.RoundAction
 import helium314.keyboard.latin.ui.component.SearchPill
-import helium314.keyboard.latin.ui.component.TitlePill
 import helium314.keyboard.latin.ui.component.ZoneSurface
 import helium314.keyboard.latin.ui.component.rememberPillMenu
 import helium314.keyboard.latin.ui.icon.AppIcons
@@ -489,10 +488,9 @@ private fun TopBar(
 ) {
     var infoDialog by remember { mutableStateOf(false) }
     // the TopAppBar of https://raw.githubusercontent.com/HeliBorg/HeliBoard/767908a0dc7ddc2738fc9828b5b0e89298464954/app/src/main/java/helium314/keyboard/settings/screens/gesturedata/ReviewScreen.kt#TopBar
-    // as the kit's floating top: title pill, round menu (no back arrow: Android's Back)
+    // as the kit's floating top: the title bare, round menu (no back arrow: Android's Back)
     FloatingTop(
-        title = null,
-        center = { TitlePill(stringResource(R.string.gesture_data_review_screen_title)) },
+        title = stringResource(R.string.gesture_data_review_screen_title),
         trailing = {
             Box {
                 var showMenu by remember { mutableStateOf(false) }

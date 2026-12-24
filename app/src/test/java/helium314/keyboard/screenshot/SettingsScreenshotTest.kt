@@ -573,7 +573,7 @@ private fun DraftTiles(open: String, touch: Boolean) {
     var openId by remember { mutableStateOf<String?>(open) }
     var sectionId by remember { mutableStateOf(open) }
     // The page's own search shell (back, title, search over every setting) around the tiles
-    SearchSettingsScreen(onClickBack = {}, title = stringResource(R.string.ime_settings), settings = emptyList()) {
+    SearchSettingsScreen(onClickBack = {}, title = stringResource(R.string.settings), settings = emptyList()) {
         val padding = LocalFloatingPadding.current
         val compactScroll = LocalPageScroll.current ?: rememberScrollState()
         val detailScroll = remember(sectionId) { ScrollState(0) }

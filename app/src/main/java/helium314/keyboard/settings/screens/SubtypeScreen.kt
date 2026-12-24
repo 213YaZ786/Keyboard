@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -76,6 +77,7 @@ import helium314.keyboard.latin.utils.withHtmlLink
 import helium314.keyboard.settings.ActionRow
 import helium314.keyboard.latin.utils.DefaultButton
 import helium314.keyboard.latin.ui.component.FloatingAction
+import helium314.keyboard.latin.ui.component.WholeText
 import helium314.keyboard.latin.ui.icon.AppIcons
 import helium314.keyboard.settings.DropDownField
 import helium314.keyboard.settings.SearchScreen
@@ -145,7 +147,7 @@ fun SubtypeScreen(
             SubtypeSettings.removeEnabledSubtype(ctx, currentSubtype.toAdditionalSubtype())
             onClickBack()
         }) },
-        title = { Text(currentSubtype.toAdditionalSubtype().displayName()) },
+        title = { WholeText(currentSubtype.toAdditionalSubtype().displayName(), LocalTextStyle.current) },
         itemContent = { },
         filteredItems = { emptyList<String>() }
     ) {

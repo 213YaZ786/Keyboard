@@ -1,0 +1,2 @@
+# Findings of the common picture check accepted here, one line each: rule | picture prefix | element prefix | reason
+ground | keyboard_ | no text, no role | the keyboard is a sheet over another app, drawn on its own ground (GlassGroundDrawable): the page behind it is not ours

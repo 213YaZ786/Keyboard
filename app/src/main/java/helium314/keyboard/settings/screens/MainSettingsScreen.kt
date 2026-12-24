@@ -209,11 +209,11 @@ fun MainSettingsScreen(
         )
     )
     // The open section survives a turn of the screen (SettingsTiles.kt: the id is what an app saves)
-    var openId by rememberSaveable { mutableStateOf<String?>("keyboard") }
+    var openId by rememberSaveable { mutableStateOf<String?>(null) }
     var sectionId by rememberSaveable { mutableStateOf("keyboard") }
     SearchSettingsScreen(
         onClickBack = onClickBack,
-        title = stringResource(R.string.ime_settings),
+        title = stringResource(R.string.settings),
         settings = emptyList(),
     ) {
         val padding = LocalFloatingPadding.current

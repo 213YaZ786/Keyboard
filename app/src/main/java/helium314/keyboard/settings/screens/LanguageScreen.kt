@@ -11,9 +11,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import helium314.keyboard.latin.ui.component.GlassSwitch
+import helium314.keyboard.latin.ui.component.WholeText
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -65,7 +67,7 @@ fun LanguageScreen(
     val enabledSubtypes = SubtypeSettings.getEnabledSubtypes()
     SearchScreen(
         onClickBack = onClickBack,
-        title = { Text(stringResource(R.string.language_and_layouts_title)) },
+        title = { WholeText(stringResource(R.string.language_and_layouts_title), LocalTextStyle.current) },
         filteredItems = { term ->
             sortedSubtypes.filter { subtype ->
                 subtype.displayName().replace("(", "")

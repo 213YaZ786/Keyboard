@@ -59,7 +59,7 @@ import helium314.keyboard.latin.utils.IntentUtils
 import helium314.keyboard.settings.SearchScreen
 import helium314.keyboard.settings.SettingsActivity
 import helium314.keyboard.latin.utils.Theme
-import androidx.compose.ui.text.style.TextOverflow
+import helium314.keyboard.latin.ui.component.WholeText
 import helium314.keyboard.settings.dialogs.ColorPickerDialog
 import helium314.keyboard.settings.dialogs.TextInputDialog
 import helium314.keyboard.settings.preferences.Preference
@@ -133,7 +133,7 @@ fun ColorsScreen(
     }
     SearchScreen(
         // Keyboard: the title is the theme's name as plain text, as every page's; the name is edited in the first row
-        title = { Text(newThemeName.text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        title = { WholeText(newThemeName.text, LocalTextStyle.current) },
         menu = listOf(
             stringResource(R.string.main_colors) to { KeyboardTheme.writeUserMoreColors(prefs, newThemeName.text, 0) },
             stringResource(R.string.more_colors) to { KeyboardTheme.writeUserMoreColors(prefs, newThemeName.text, 1) },

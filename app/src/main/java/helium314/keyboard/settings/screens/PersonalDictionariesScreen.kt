@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -19,6 +20,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.splitOnWhitespace
+import helium314.keyboard.latin.ui.component.WholeText
 import helium314.keyboard.latin.utils.SubtypeLocaleUtils
 import helium314.keyboard.latin.utils.SubtypeSettings.getEnabledSubtypes
 import helium314.keyboard.latin.utils.SubtypeSettings.getSystemLocales
@@ -42,7 +44,7 @@ fun PersonalDictionariesScreen(
     locales.add(0, null)
     SearchScreen(
         onClickBack = onClickBack,
-        title = { Text(stringResource(R.string.edit_personal_dictionary)) },
+        title = { WholeText(stringResource(R.string.edit_personal_dictionary), LocalTextStyle.current) },
         filteredItems = { term ->
             locales.filter { locale ->
                 locale.getLocaleDisplayNameForUserDictSettings(ctx).replace("(", "")

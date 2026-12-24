@@ -18,6 +18,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -40,6 +41,7 @@ import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.LocaleUtils.localizedDisplayName
 import helium314.keyboard.latin.ui.component.EmptyZone
 import helium314.keyboard.latin.ui.component.PageGutter
+import helium314.keyboard.latin.ui.component.WholeText
 import helium314.keyboard.settings.DropDownField
 import helium314.keyboard.settings.SearchScreen
 import helium314.keyboard.settings.dialogs.ThreeButtonAlertDialog
@@ -55,8 +57,8 @@ fun PersonalDictionaryScreen(
     SearchScreen(
         onClickBack = onClickBack,
         title = {
-            Column {
-                Text(stringResource(R.string.edit_personal_dictionary))
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                WholeText(stringResource(R.string.edit_personal_dictionary), LocalTextStyle.current)
                 Text(
                     locale.getLocaleDisplayNameForUserDictSettings(LocalContext.current),
                     style = MaterialTheme.typography.bodyMedium,

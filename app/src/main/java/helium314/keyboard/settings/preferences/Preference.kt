@@ -34,6 +34,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.ui.component.ZoneSurface
+import helium314.keyboard.latin.ui.glass.LocalGlass
 import helium314.keyboard.settings.IconOrImage
 import helium314.keyboard.latin.utils.Theme
 import helium314.keyboard.latin.utils.previewDark
@@ -51,7 +52,7 @@ fun PreferenceCategory(
     Text(
         text = title,
         modifier = modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, top = 24.dp, bottom = 10.dp),
-        color = MaterialTheme.colorScheme.primary,
+        color = LocalGlass.current?.headingTint ?: MaterialTheme.colorScheme.primary,
         textAlign = TextAlign.Center,
         style = MaterialTheme.typography.titleMedium
     )
