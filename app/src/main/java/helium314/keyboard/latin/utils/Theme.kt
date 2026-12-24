@@ -17,7 +17,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import helium314.keyboard.keyboard.KeyboardTheme
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.settings.Defaults
@@ -26,9 +29,56 @@ import helium314.keyboard.latin.ui.glass.LocalGlass
 import helium314.keyboard.latin.ui.glass.rememberGlassLook
 import helium314.keyboard.settings.SettingsActivity
 
+/**
+ * Material 3 Expressive leans on a wider weight range than the old scale: every app's one scale, for the settings, the
+ * guide and the panels in Compose (the keys are drawn by HeliBoard's own Paint). What is not named here stays Material's.
+ * https://raw.githubusercontent.com/213YaZ786/Frontr/main/app/src/main/java/com/frontr/app/ui/theme/Type.kt#FrontrTypography
+ */
+val KeyboardTypography = Typography(
+    displaySmall = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Medium,
+        fontSize = 34.sp,
+        lineHeight = 40.sp
+    ),
+    headlineSmall = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 22.sp,
+        lineHeight = 28.sp
+    ),
+    titleMedium = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 16.sp,
+        lineHeight = 22.sp
+    ),
+    bodyLarge = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Normal,
+        fontSize = 15.5.sp,
+        lineHeight = 22.sp
+    ),
+    bodyMedium = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Normal,
+        fontSize = 14.sp,
+        lineHeight = 20.sp
+    ),
+    // No text under 14 sp: the small styles take bodyMedium's size and line height. Material's own bodySmall and
+    // labelMedium are copied, so their weight, letter spacing and line height style stay Material's.
+    bodySmall = Typography().bodySmall.copy(fontSize = 14.sp, lineHeight = 20.sp),
+    labelMedium = Typography().labelMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
+    labelSmall = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Medium,
+        fontSize = 14.sp,
+        lineHeight = 20.sp
+    )
+)
+
 @Composable
 fun Theme(dark: Boolean = isSystemInDarkTheme(), glass: Boolean = glassEffects(), content: @Composable () -> Unit) {
-    val material3 = Typography()
     val colorScheme = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         if (dark) dynamicDarkColorScheme(LocalContext.current)
         else dynamicLightColorScheme(LocalContext.current)
@@ -49,11 +99,7 @@ fun Theme(dark: Boolean = isSystemInDarkTheme(), glass: Boolean = glassEffects()
     MaterialExpressiveTheme(
         colorScheme = colorScheme,
         motionScheme = MotionScheme.expressive(),
-        typography = Typography(
-            titleLarge = material3.titleLarge.copy(fontWeight = FontWeight.Bold),
-            titleMedium = material3.titleMedium.copy(fontWeight = FontWeight.Bold),
-            titleSmall = material3.titleSmall.copy(fontWeight = FontWeight.Bold)
-        ),
+        typography = KeyboardTypography,
     ) {
         // Keyboard: liquid glass over the colour scheme, as Calculator's AppSurface (ui/theme/AppSurface.kt):
         // the glass for every zone, and the page's text colour for what sits on transparent surfaces.
