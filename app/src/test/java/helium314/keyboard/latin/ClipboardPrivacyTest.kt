@@ -86,8 +86,8 @@ class ClipboardPrivacyTest {
     @Test
     fun `every link of a text is cleaned`() {
         assertEquals(
-            "https://a.example/x https://b.example/y",
-            ClipboardPrivacy.textForPaste("https://a.example/x?igsh=1 https://b.example/y?si=2", true)
+            "https://www.threads.net/x https://www.youtube-nocookie.com/y",
+            ClipboardPrivacy.textForPaste("https://www.threads.net/x?igsh=1 https://www.youtube-nocookie.com/y?si=2", true)
         )
     }
 
