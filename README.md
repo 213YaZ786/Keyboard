@@ -1,12 +1,40 @@
+<img src="fastlane/metadata/android/en-US/images/icon.png" width="96" alt="">
+
 # Keyboard
 
-Keyboard for Android, a fork of [HeliBoard](https://github.com/HeliBorg/HeliBoard).
+A keyboard for Android, a fork of [HeliBoard](https://github.com/HeliBorg/HeliBoard).
+No account, no tracking, no ads.
+
+## What it does
+
+- Suggests and corrects words as you type, in several languages at once,
+  with dictionaries fetched in one tap; a tap saves a word it does not know.
+- Glide typing, worked out on the phone.
+- Dictation, written by [Language](https://github.com/213YaZ786/Language) or by
+  the phone's own recognizer; a pop-up says it when the microphone is off.
+- Translates what you type, with Language.
+- Clipboard: clips pinned, shown as a QR code or deleted; the history is off
+  until you turn it on; trackers are taken out of pasted links.
+- Emoji with a search, animated emoji, and signs such as ﷺ.
+- A swipe from Delete erases word by word.
+- Each key learns where you tap it.
+- Arabic, Kabyle and Tifinagh, on a physical keyboard too for the last two.
+- Your wallpaper's colours, by day and by night, and other themes.
 
 ## Install
 
-Download the APK from [Releases](https://github.com/213YaZ786/Keyboard/releases),
-install it, then turn Keyboard on in Android's keyboard settings when its
-guide asks. Android 12 or newer.
+Android 12 or newer. Install and update it with
+[Store](https://github.com/213YaZ786/Store), or download the APK from
+[Releases](https://github.com/213YaZ786/Keyboard/releases); then turn
+Keyboard on in Android's keyboard settings when its guide asks.
+
+## Check the file
+
+Each release gives the file's SHA-512 and SHA-256 and the SHA-256 of the certificate that signed it.
+
+- The file: `sha512sum Keyboard-<version>.apk` must give the release's line.
+- The certificate: `apksigner verify --print-certs Keyboard-<version>.apk` must give `f006b86dadc9be1c68deab3f53500dc04f7cb03a69d5bbd79daa0cad8160431b`.
+- Where it was built: `gh attestation verify Keyboard-<version>.apk -R 213YaZ786/Keyboard`.
 
 ## Privacy
 
@@ -21,7 +49,11 @@ Android's personal dictionary; vibration; notifications and installing
 packages for its updates; starting at boot to keep its settings in line;
 our Language app's translation and our Store's door, signed by us.
 
-## Credits
+## Thanks
+
+GPL-3.0, see [LICENSE](LICENSE). Parts under Apache-2.0 and CC-BY-SA-4.0 as
+marked, see [LICENSE-Apache-2.0](LICENSE-Apache-2.0) and
+[LICENSE-CC-BY-SA-4.0](LICENSE-CC-BY-SA-4.0).
 
 - [HeliBoard](https://github.com/HeliBorg/HeliBoard) (GPL-3.0), itself based on
   [OpenBoard](https://github.com/openboard-team/openboard) and the
@@ -66,9 +98,3 @@ our Language app's translation and our Store's door, signed by us.
   (Google, CC BY 4.0): the animated emoji, resized to 160 px.
 - [fcitx5-android](https://github.com/fcitx5-android/fcitx5-android)
   (LGPL-2.1-or-later): the theme thumbnails of Appearance.
-
-## License
-
-GPL-3.0, see [LICENSE](LICENSE). Parts under Apache-2.0 and CC-BY-SA-4.0 as
-marked, see [LICENSE-Apache-2.0](LICENSE-Apache-2.0) and
-[LICENSE-CC-BY-SA-4.0](LICENSE-CC-BY-SA-4.0).
