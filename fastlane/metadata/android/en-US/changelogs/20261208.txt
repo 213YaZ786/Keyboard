@@ -1,0 +1,7 @@
+New
+When dictation cannot hear you, a pop-up says why: microphone turned off, used by a call or not allowed. One button opens the right setting.
+While it listens, the stop button pulses and grows with your voice.
+
+Fixes
+The clipboard and clear buttons are always in the bar, also after an update from an old version.
+They no longer disappear after the emoji page.

@@ -6,7 +6,7 @@ package helium314.keyboard.latin.dictation
  * Ported from MicButton.setVolumeLevel
  * https://raw.githubusercontent.com/Kaljurand/speechutils/master/app/src/main/java/ee/ioc/phon/android/speechutils/view/MicButton.java#setVolumeLevel
  * (min and max dB kept, the first value opens a range of 1 dB, the level is the position in it).
- * not ported from MicButton: its state drawables and setState (the key keeps GlassKeyDrawable.held), the
+ * not ported from MicButton: its state drawables and setState (the strip draws leanback's orb instead), the
  * MAX_LEVEL steps (the level stays a fraction, 0 to 1).
  */
 class VolumeLevel {

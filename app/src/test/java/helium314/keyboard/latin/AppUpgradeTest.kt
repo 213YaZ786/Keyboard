@@ -9,11 +9,16 @@ import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.settings.SettingsSubtype.Companion.toSettingsSubtype
 import helium314.keyboard.latin.settings.createPrefKeyForBooleanSettings
+import helium314.keyboard.latin.utils.ToolbarKey
 import helium314.keyboard.latin.utils.defaultPinnedToolbarPref
 import helium314.keyboard.latin.utils.defaultToolbarPref
+import helium314.keyboard.latin.utils.getEnabledClipboardToolbarKeys
+import helium314.keyboard.latin.utils.getEnabledToolbarKeys
+import helium314.keyboard.latin.utils.getPinnedToolbarKeys
 import helium314.keyboard.latin.utils.getResourceSubtypes
 import helium314.keyboard.latin.utils.locale
 import helium314.keyboard.latin.utils.prefs
+import helium314.keyboard.latin.utils.upgradeToolbarPrefs
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import kotlin.test.BeforeTest
@@ -192,6 +197,67 @@ class AppUpgradeTest {
         seedCurrentFormat()
         checkVersionUpgrade(context)
         assertEquals("UNDO,-10006,null", prefs.getString(Settings.PREF_TOOLBAR_CUSTOM_KEY_CODES, ""))
+    }
+
+    // Point 69: the clipboard and clear keys always in the bar, a choice of pinned keys saved before they were on by default
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/main/app/src/main/java/helium314/keyboard/latin/AppUpgrade.kt#checkVersionUpgrade
+    private fun pinned(vararg keys: Pair<ToolbarKey, Boolean>) =
+        keys.joinToString(Separators.ENTRY) { (key, on) -> key.name + Separators.KV + on }
+
+    private fun seedPinned(versionCode: Int, choice: String) {
+        prefs.edit().putInt(Settings.PREF_VERSION_CODE, versionCode).putInt(Settings.PREF_UPSTREAM_VERSION_CODE, UPSTREAM_VERSION_CODE)
+            .putString(Settings.PREF_PINNED_TOOLBAR_KEYS, choice).commit()
+    }
+
+    @Test fun `an old choice of pinned keys gets the clipboard and clear keys, first, the others kept`() {
+        seedPinned(20261206, pinned(ToolbarKey.UNDO to true, ToolbarKey.CLIPBOARD to false, ToolbarKey.REDO to false,
+            ToolbarKey.CLEAR_CLIPBOARD to false, ToolbarKey.TRANSLATE to false, ToolbarKey.EMOJI to true))
+        checkVersionUpgrade(context)
+        assertEquals(listOf(ToolbarKey.CLIPBOARD, ToolbarKey.CLEAR_CLIPBOARD, ToolbarKey.UNDO, ToolbarKey.EMOJI), getPinnedToolbarKeys(prefs))
+        // each key once, the switched off ones still off
+        val keys = prefs.getString(Settings.PREF_PINNED_TOOLBAR_KEYS, "")!!.split(Separators.ENTRY).map { it.substringBefore(Separators.KV) }
+        assertEquals(keys.distinct(), keys)
+        assertTrue(ToolbarKey.REDO.name in keys)
+    }
+
+    @Test fun `with one of the two on, both come first`() {
+        seedPinned(20261206, pinned(ToolbarKey.UNDO to true, ToolbarKey.CLIPBOARD to true, ToolbarKey.CLEAR_CLIPBOARD to false, ToolbarKey.TRANSLATE to false))
+        checkVersionUpgrade(context)
+        assertEquals(listOf(ToolbarKey.CLIPBOARD, ToolbarKey.CLEAR_CLIPBOARD, ToolbarKey.UNDO), getPinnedToolbarKeys(prefs))
+    }
+
+    @Test fun `with both on already the order stays the user's`() {
+        val choice = pinned(ToolbarKey.CLEAR_CLIPBOARD to true, ToolbarKey.UNDO to true, ToolbarKey.CLIPBOARD to true, ToolbarKey.TRANSLATE to false)
+        seedPinned(20261206, choice)
+        checkVersionUpgrade(context)
+        assertEquals(listOf(ToolbarKey.CLEAR_CLIPBOARD, ToolbarKey.UNDO, ToolbarKey.CLIPBOARD), getPinnedToolbarKeys(prefs))
+    }
+
+    @Test fun `a choice made after it stays`() {
+        seedPinned(20261208, pinned(ToolbarKey.CLIPBOARD to false, ToolbarKey.CLEAR_CLIPBOARD to false, ToolbarKey.UNDO to true, ToolbarKey.TRANSLATE to false))
+        checkVersionUpgrade(context)
+        assertEquals(listOf(ToolbarKey.UNDO), getPinnedToolbarKeys(prefs))
+    }
+
+    @Test fun `without a saved choice nothing is written, the default has both`() {
+        prefs.edit().putInt(Settings.PREF_VERSION_CODE, 20261206).putInt(Settings.PREF_UPSTREAM_VERSION_CODE, UPSTREAM_VERSION_CODE).commit()
+        checkVersionUpgrade(context)
+        assertFalse(prefs.contains(Settings.PREF_PINNED_TOOLBAR_KEYS))
+        assertEquals(listOf(ToolbarKey.CLIPBOARD, ToolbarKey.CLEAR_CLIPBOARD, ToolbarKey.TRANSLATE), getPinnedToolbarKeys(prefs))
+    }
+
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/main/app/src/main/java/helium314/keyboard/latin/utils/ToolbarUtils.kt#upgradeToolbarPrefs
+    @Test fun `a key a saved list does not know comes in as that list's own default has it`() {
+        prefs.edit()
+            .putString(Settings.PREF_TOOLBAR_KEYS, pinned(ToolbarKey.UNDO to true, ToolbarKey.VOICE to true))
+            .putString(Settings.PREF_PINNED_TOOLBAR_KEYS, pinned(ToolbarKey.CLIPBOARD to false, ToolbarKey.UNDO to true))
+            .putString(Settings.PREF_CLIPBOARD_TOOLBAR_KEYS, pinned(ToolbarKey.COPY to true))
+            .commit()
+        upgradeToolbarPrefs(prefs)
+        assertEquals(listOf(ToolbarKey.UNDO, ToolbarKey.CLEAR_CLIPBOARD, ToolbarKey.TRANSLATE), getPinnedToolbarKeys(prefs))
+        assertEquals(listOf(ToolbarKey.COPY, ToolbarKey.CLEAR_CLIPBOARD), getEnabledClipboardToolbarKeys(prefs))
+        // the toolbar: Translate on, before the mic; the clipboard keys off, they are pinned
+        assertEquals(listOf(ToolbarKey.UNDO, ToolbarKey.TRANSLATE, ToolbarKey.VOICE), getEnabledToolbarKeys(prefs))
     }
 
     @Test fun `a HeliBoard code stored without ours runs the ladder from it`() {

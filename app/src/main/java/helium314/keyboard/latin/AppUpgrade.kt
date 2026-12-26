@@ -39,6 +39,7 @@ import helium314.keyboard.latin.utils.SubtypeSettings
 import helium314.keyboard.latin.utils.SubtypeUtilsAdditional
 import helium314.keyboard.latin.utils.ToolbarKey
 import helium314.keyboard.latin.utils.defaultPinnedToolbarPref
+import helium314.keyboard.latin.utils.getPinnedToolbarKeys
 import helium314.keyboard.latin.utils.getResourceSubtypes
 import helium314.keyboard.latin.utils.locale
 import helium314.keyboard.latin.utils.mainLayoutNameOrQwerty
@@ -62,6 +63,9 @@ const val UPSTREAM_VERSION_CODE = 4201
 
 // Keyboard: the first versionCode with the clipboard history off by default
 private const val CLIPBOARD_HISTORY_OFF_VERSION = 20261201
+
+// Keyboard: the first versionCode that turns the clipboard and clear keys on in a saved choice of pinned keys
+private const val CLIPBOARD_KEYS_PINNED_VERSION = 20261208
 
 // Source: https://github.com/HeliBorg/HeliBoard/blob/main/app/src/main/java/helium314/keyboard/latin/AppUpgrade.kt (checkVersionUpgrade)
 // Keyboard: also runs when the upstream code stored is not ours yet (existing installs, ladder keyed on HeliBoard's numbering)
@@ -131,6 +135,9 @@ private object AppUpgrade {
         }
         if (oldUpstream < UPSTREAM_VERSION_CODE)
             upgradeFromUpstream(context, oldUpstream)
+        // Keyboard: once, before a key the choice does not know is added at its end; what the user picks later stays
+        if (oldVersion in 1 until CLIPBOARD_KEYS_PINNED_VERSION)
+            repairStep("pinned clipboard keys") { pinClipboardKeys(prefs) }
         upgradeToolbarPrefs(prefs)
         // Keyboard: the style list is gone, Settings' Glass effects writes Glass or Rounded (KeyboardTheme.isOwnLayout): a
         // Material or Holo style stored before (or restored from a backup) becomes Rounded, as the switch writes it when off,
@@ -154,6 +161,22 @@ private object AppUpgrade {
     // Keyboard: one repairing step, never lets an exception out (App.onCreate calls this)
     private fun repairStep(name: String, step: () -> Unit) {
         runCatching(step).onFailure { Log.e("upgrade", "repair of $name failed", it) }
+    }
+
+    // Source: the block 2000 ("upgrade pinned toolbar keys pref") of
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/main/app/src/main/java/helium314/keyboard/latin/AppUpgrade.kt#onUpgrade
+    // Keyboard: the clipboard and clear keys are pinned by default since 2026-11-01 only, a choice saved before keeps them off.
+    // They go on, first in the order; the user's other keys stay as they are. No choice saved: the default has them.
+    private fun pinClipboardKeys(prefs: SharedPreferences) {
+        if (!prefs.contains(Settings.PREF_PINNED_TOOLBAR_KEYS)) return
+        val pinnedKeys = listOf(ToolbarKey.CLIPBOARD, ToolbarKey.CLEAR_CLIPBOARD)
+        if (getPinnedToolbarKeys(prefs).containsAll(pinnedKeys)) return
+        val oldPinnedKeysPref = prefs.getString(Settings.PREF_PINNED_TOOLBAR_KEYS, "")!!
+        val newPinnedKeysPref = (pinnedKeys.map { it.name + Separators.KV + true } + oldPinnedKeysPref.split(Separators.ENTRY))
+            .filter { it.isNotEmpty() }
+            .distinctBy { it.split(Separators.KV).first() }
+            .joinToString(Separators.ENTRY)
+        prefs.edit { putString(Settings.PREF_PINNED_TOOLBAR_KEYS, newPinnedKeysPref) }
     }
 
     // Source: inverse of the blocks 2000, 2302, 2305, 2306, 3201 and 3901 of

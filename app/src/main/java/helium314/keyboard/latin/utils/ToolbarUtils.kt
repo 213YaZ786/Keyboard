@@ -192,7 +192,9 @@ fun upgradeToolbarPrefs(prefs: SharedPreferences) {
 private fun upgradeToolbarPref(prefs: SharedPreferences, pref: String, default: String) {
     if (!prefs.contains(pref)) return
     val list = prefs.getString(pref, default)!!.split(Separators.ENTRY).toMutableList()
-    val splitDefault = defaultToolbarPref.split(Separators.ENTRY)
+    // Keyboard: each list from its own default (HeliBoard reads the toolbar's for all three): a pinned key the saved choice
+    // does not know yet comes in as it is by default, on for the clipboard keys, not always off
+    val splitDefault = default.split(Separators.ENTRY)
     splitDefault.forEach { entry ->
         val keyWithSeparator = entry.substringBefore(Separators.KV) + Separators.KV
         if (list.none { it.startsWith(keyWithSeparator) }) {
@@ -200,7 +202,7 @@ private fun upgradeToolbarPref(prefs: SharedPreferences, pref: String, default: 
             if (pref == Settings.PREF_TOOLBAR_KEYS && keyWithSeparator == TRANSLATE.name + Separators.KV)
                 list.add(list.indexOfFirst { it.startsWith(VOICE.name + Separators.KV) }.takeIf { it >= 0 } ?: list.size, "${keyWithSeparator}true")
             else
-                list.add("${keyWithSeparator}false")
+                list.add(entry)
         }
     }
     // likely not needed, but better prepare for possibility of key removal

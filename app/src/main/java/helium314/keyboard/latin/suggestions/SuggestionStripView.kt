@@ -5,18 +5,23 @@
  */
 package helium314.keyboard.latin.suggestions
 
+import android.animation.ArgbEvaluator
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.SharedPreferences.OnSharedPreferenceChangeListener
 import android.graphics.Color
+import android.graphics.ColorFilter
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.text.TextUtils
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.GestureDetector
 import android.view.GestureDetector.SimpleOnGestureListener
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
@@ -28,6 +33,9 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.RelativeLayout
 import android.widget.TextView
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.view.children
 import androidx.core.view.doOnNextLayout
 import androidx.core.view.isVisible
@@ -47,6 +55,7 @@ import helium314.keyboard.latin.SuggestedWords.SuggestedWordInfo
 import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.latin.common.Colors
 import helium314.keyboard.latin.common.Constants
+import helium314.keyboard.latin.common.prefersDarkGlass
 import helium314.keyboard.latin.define.DebugFlags
 import helium314.keyboard.latin.settings.DebugSettings
 import helium314.keyboard.latin.settings.Defaults
@@ -375,18 +384,22 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     /**
-     * Keyboard: a message the user asked for (the mic with nobody to listen, VoiceMissingView) put in the bar with its close
+     * Keyboard: a message the user asked for (what a dictation ended on, DictationErrorView) put in the bar with its close
      * button and kept there while it shows: setSuggestions and the neutral strip leave it, as AOSP LatinIME leaves its
      * add-to-dictionary hint (isShowingAddToDictionaryHint, dismissAddToDictionaryHint, branch jb-mr2-release)
      * https://android.googlesource.com/platform/packages/inputmethods/LatinIME/+/refs/heads/jb-mr2-release/java/src/com/android/inputmethod/latin/LatinIME.java
-     * The view goes in as HeliBoard's inline autofill view does, setExternalSuggestionView. The flag is the strip's, like
-     * isShowingSavedWord above; clear() puts it down, so any other content replaces the message.
+     * The view goes in as HeliBoard's inline autofill view does, setExternalSuggestionView, beside the pinned keys. The flag
+     * is the strip's, like isShowingSavedWord above; clear() puts it down, so any other content replaces the message.
      */
     fun showMessage(view: View) {
+        val toolbarVisible = toolbarContainer.isVisible
         setExternalSuggestionView(view, true)
+        if (toolbarVisible) setToolbarVisibility(false) // the tools leave their place to the message, clear() brings them back
+        toolbarBehindMessage = toolbarVisible
         isShowingMessage = true
-        pinnedKeys.isVisible = false // no tools beside the message; clear() brings them back
     }
+
+    private var toolbarBehindMessage = false
 
     var isShowingMessage = false
         private set
@@ -455,39 +468,128 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         super.onDetachedFromWindow()
         dismissMoreSuggestionsPanel()
         removeCallbacks(savedWordEnd)
-        micKeys().forEach { it.animate().cancel() } // Keyboard: no animation left running with the bar gone
+        // Must stop infinite animation to prevent activity leak
+        attachedToWindow = false
+        updateColorAnimator()
+        restOrbView()
     }
-
-    private val volumeLevels = VolumeLevel()
-    private var volumeLevel = 0f
-    private val micIcons = HashMap<View, Drawable>()
 
     /**
      * Keyboard: the mic while it dictates. As iOS 26's keyboard does, the mic becomes an animated stop button and the
      * keys stay (Apple, "Dictate text on iPhone", https://support.apple.com/guide/iphone/dictate-text-iph2c0651d2/ios):
-     * the icon is Material Symbols' stop, the glass key keeps its pressed look (GlassKeyDrawable.held) and swells with
-     * the voice's level (setVolumeLevel).
-     * The mic in its slot swells with Glass effects on and off; in HeliBoard's layout (Material, Holo) it is a tool among the others.
+     * the icon is Material Symbols' stop on the listening orb below, with Glass effects on and off.
      */
     fun setDictating(on: Boolean) {
-        val colors = Settings.getValues().mColors
         volumeLevels.reset()
-        volumeLevel = 0f
+        if (on) showListening() else if (listening) showNotListening()
+    }
+
+    // The listening orb of Android's voice search, leanback's SearchOrbView (a disc whose colour pulses without end) and
+    // SpeechOrbView (it grows with the voice), drawn as the background of the mic key; what the mic had is put back after
+    // https://raw.githubusercontent.com/androidx/androidx/androidx-main/leanback/leanback/src/main/java/androidx/leanback/widget/SearchOrbView.java#getBrightColor
+    // https://raw.githubusercontent.com/androidx/androidx/androidx-main/leanback/leanback/src/main/java/androidx/leanback/widget/SearchOrbView.java#enableOrbColorAnimation
+    // https://raw.githubusercontent.com/androidx/androidx/androidx-main/leanback/leanback/src/main/java/androidx/leanback/widget/SearchOrbView.java#updateColorAnimator
+    // https://raw.githubusercontent.com/androidx/androidx/androidx-main/leanback/leanback/src/main/java/androidx/leanback/widget/SearchOrbView.java#setOrbViewColor
+    // https://raw.githubusercontent.com/androidx/androidx/androidx-main/leanback/leanback/src/main/java/androidx/leanback/widget/SearchOrbView.java#onAttachedToWindow
+    // https://raw.githubusercontent.com/androidx/androidx/androidx-main/leanback/leanback/src/main/java/androidx/leanback/widget/SpeechOrbView.java#showListening
+    // https://raw.githubusercontent.com/androidx/androidx/androidx-main/leanback/leanback/src/main/java/androidx/leanback/widget/SpeechOrbView.java#showNotListening
+    private class OrbKey(val icon: Drawable?, val iconColor: ColorFilter?, val background: Drawable?, val orbView: GradientDrawable)
+    private val orbKeys = HashMap<ImageButton, OrbKey>()
+    private val volumeLevels = VolumeLevel()
+    private val colorEvaluator = ArgbEvaluator()
+    internal var colorAnimator: ValueAnimator? = null
+        private set
+    private var colorAnimationEnabled = false
+    private var attachedToWindow = false
+    private var orbColor = 0
+    private var brightColor = 0
+    private var currentLevel = 0
+    private var listening = false
+
+    private fun showListening() {
+        val dark = prefersDarkGlass(Settings.getValues().mColors.get(ColorType.MAIN_BACKGROUND))
+        val scheme = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        orbColor = scheme.primary.toArgb()
+        // a light colour hardly shows getBrightColor's 15 %: SpeechOrbView gives its own light orb a pulsed colour, two
+        // thirds of the way to white (lb_speech_orb_not_recording #CCCCCC, lb_speech_orb_not_recording_pulsed #EEEEEE)
+        brightColor = getBrightColor(orbColor, if (dark) LIGHT_ORB_BRIGHTNESS_ALPHA else BRIGHTNESS_ALPHA)
         for (key in micKeys()) {
-            key.animate().cancel()
-            if (on) {
-                micIcons.getOrPut(key) { key.drawable } // the mic as it was set up, put back as it was
-                key.setImageDrawable(context.getDrawable(R.drawable.ic_dictation_stop)?.mutate())
-                colors.setColor(key, ColorType.TOOL_BAR_KEY)
-            } else {
-                key.setImageDrawable(micIcons.remove(key) ?: KeyboardIconsSet.instance.getNewDrawable(ToolbarKey.VOICE.name, context))
+            val orbKey = orbKeys.getOrPut(key) {
+                OrbKey(key.drawable, key.colorFilter, key.background, GradientDrawable().apply { shape = GradientDrawable.OVAL })
             }
-            key.contentDescription = if (on) context.getString(R.string.dictation_stop)
-                else ToolbarKey.VOICE.name.lowercase().getStringResourceOrName("", context)
-            (key.background as? GlassKeyDrawable)?.held = on
-            key.scaleX = 1f
-            key.scaleY = 1f
+            key.setImageDrawable(context.getDrawable(R.drawable.ic_dictation_stop)?.mutate())
+            key.setColorFilter(scheme.onPrimary.toArgb())
+            // a disc of the round button's size in the middle of the slot, which it fills at the loudest
+            val size = ResourceUtils.getStripButtonSize(resources)
+            key.background = LayerDrawable(arrayOf(orbKey.orbView)).apply {
+                setLayerSize(0, size, size)
+                setLayerGravity(0, Gravity.CENTER)
+            }
+            key.contentDescription = context.getString(R.string.dictation_stop)
         }
+        setOrbViewColor(orbColor)
+        listening = true
+        restOrbView()
+        enableOrbColorAnimation(isShown)
+    }
+
+    private fun showNotListening() {
+        enableOrbColorAnimation(false)
+        restOrbView()
+        listening = false
+        for ((key, orbKey) in orbKeys) {
+            key.setImageDrawable(orbKey.icon)
+            key.colorFilter = orbKey.iconColor
+            key.background = orbKey.background
+            key.contentDescription = ToolbarKey.VOICE.name.lowercase().getStringResourceOrName("", context)
+        }
+        orbKeys.clear()
+    }
+
+    private fun getBrightColor(color: Int, brightnessAlpha: Float): Int {
+        val brightnessValue = 0xff * brightnessAlpha
+        val red = (Color.red(color) * (1 - brightnessAlpha) + brightnessValue).toInt()
+        val green = (Color.green(color) * (1 - brightnessAlpha) + brightnessValue).toInt()
+        val blue = (Color.blue(color) * (1 - brightnessAlpha) + brightnessValue).toInt()
+        val alpha = (Color.alpha(color) * (1 - brightnessAlpha) + brightnessValue).toInt()
+        return Color.argb(alpha, red, green, blue)
+    }
+
+    private fun enableOrbColorAnimation(enable: Boolean) {
+        colorAnimationEnabled = enable
+        updateColorAnimator()
+    }
+
+    private fun updateColorAnimator() {
+        colorAnimator?.end() // on its last colour, the orb's own
+        colorAnimator = null
+        // Keyboard: with Android's animations off the disc simply stands there
+        if (colorAnimationEnabled && attachedToWindow && ValueAnimator.areAnimatorsEnabled()) {
+            colorAnimator = ValueAnimator.ofObject(colorEvaluator, orbColor, brightColor, orbColor).apply {
+                repeatCount = ValueAnimator.INFINITE
+                duration = PULSE_DURATION_MS * 2
+                addUpdateListener { animator -> setOrbViewColor(animator.animatedValue as Int) }
+                start()
+            }
+        }
+    }
+
+    private fun setOrbViewColor(color: Int) {
+        orbKeys.values.forEach { it.orbView.setColor(color) }
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        attachedToWindow = true
+        updateColorAnimator()
+    }
+
+    // Keyboard: nothing moves in a bar that is not seen (the emoji or clipboard page, the keyboard hidden)
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        if (!listening) return
+        enableOrbColorAnimation(isVisible)
+        if (!isVisible) restOrbView()
     }
 
     // the keys that show the mic (the list setDictating always had): View.findViewWithTag
@@ -498,22 +600,41 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         pinnedKeys.findViewWithTag<View>(ToolbarKey.VOICE) as? ImageButton,
     )
 
-    // the mic keys' scale: Android's ViewPropertyAnimator, scaleX and scaleY over Material's DurationShort4 (MotionTokens.kt)
-    // https://developer.android.com/reference/android/view/ViewPropertyAnimator
-    // https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/MotionTokens.kt
-    private fun setMicScale(scale: Float) {
-        micKeys().forEach { it.animate().scaleX(scale).scaleY(scale).setDuration(VOLUME_LEVEL_DURATION_MS).start() }
+    // the orb's scale, from one level to the next over Material's DurationShort4 (MotionTokens.kt)
+    // https://raw.githubusercontent.com/androidx/androidx/androidx-main/leanback/leanback/src/main/java/androidx/leanback/widget/SearchOrbView.java#scaleOrbViewOnly
+    // https://raw.githubusercontent.com/androidx/androidx/androidx-main/leanback/leanback/src/main/java/androidx/leanback/widget/SpeechOrbView.java#setSoundLevel
+    private fun scaleOrbViewOnly(scale: Float) {
+        orbKeys.keys.forEach { it.animate().scaleX(scale).scaleY(scale).setDuration(VOLUME_LEVEL_DURATION_MS).start() }
     }
 
-    // https://raw.githubusercontent.com/Kaljurand/speechutils/master/app/src/main/java/ee/ioc/phon/android/speechutils/view/MicButton.java#setVolumeLevel
-    // MicButton.setVolumeLevel: the level between the min and max rmsdB heard (VolumeLevel), applied only when it changes
-    fun setVolumeLevel(rmsdB: Float) {
-        val level = volumeLevels.level(rmsdB)
-        if (level != volumeLevel) {
-            volumeLevel = level
-            setMicScale(1f + MAX_LEVEL * level)
+    private fun restOrbView() {
+        currentLevel = 0
+        orbKeys.keys.forEach {
+            it.animate().cancel()
+            it.scaleX = 1f
+            it.scaleY = 1f
         }
     }
+
+    private fun setSoundLevel(level: Int) {
+        if (!listening || !ValueAnimator.areAnimatorsEnabled()) return
+
+        // Either ease towards the target level, or decay away from it depending on whether
+        // its higher or lower than the current.
+        if (level > currentLevel) {
+            currentLevel += (level - currentLevel) / 2
+        } else {
+            currentLevel = (currentLevel * 0.7f).toInt()
+        }
+
+        // Keyboard: at the loudest as high as the bar, so nothing of the disc is cut
+        val soundLevelMaxZoom = ResourceUtils.getStripButtonSlot(resources).toFloat() / ResourceUtils.getStripButtonSize(resources)
+        scaleOrbViewOnly(1f + (soundLevelMaxZoom - 1f) * currentLevel / 100)
+    }
+
+    // the level between the quietest and the loudest heard (VolumeLevel), as SpeechOrbView's 0 to 100
+    // https://raw.githubusercontent.com/Kaljurand/speechutils/master/app/src/main/java/ee/ioc/phon/android/speechutils/view/MicButton.java#setVolumeLevel
+    fun setVolumeLevel(rmsdB: Float) = setSoundLevel((volumeLevels.level(rmsdB) * 100).roundToInt())
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         // Called by the framework when the size is known. Show the important notice if applicable.
@@ -693,7 +814,8 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     private fun clear() {
-        if (isShowingMessage) pinnedKeys.isVisible = !toolbarContainer.isVisible // Keyboard: see showMessage
+        if (toolbarBehindMessage) setToolbarVisibility(true) // Keyboard: see showMessage
+        toolbarBehindMessage = false
         isShowingMessage = false
         removeCallbacks(savedWordEnd)
         suggestionsStrip.removeAllViews()
@@ -744,7 +866,9 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         }
 
         toolbarExpandKey.setOnClickListener(if (!toolbarIsExpandable) null else this)
-        pinnedKeys.visibility = suggestionsStrip.visibility
+        // Keyboard: by the toolbar alone, as setToolbarVisibility. HeliBoard copies the suggestions' visibility, which goes with
+        // the whole strip's (onVisibilityChanged): asked while the emoji page shows, the keys stayed hidden after it
+        pinnedKeys.isVisible = !toolbarContainer.isVisible
         isExternalSuggestionVisible = false
     }
 
@@ -794,8 +918,12 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         @JvmField
         var DEBUG_SUGGESTIONS = false
         private const val DEBUG_INFO_TEXT_SIZE_IN_DIP = 6.5f
-        /** The mic key swells by this much at the loudest (MicButton's MAX_LEVEL steps, here a fraction). */
-        private const val MAX_LEVEL = 0.12f
+        /** SearchOrbView.Colors.BRIGHTNESS_ALPHA. */
+        private const val BRIGHTNESS_ALPHA = 0.15f
+        /** leanback's light orb: from #CCCCCC to #EEEEEE, 0x22 of the 0x33 left to white (values/colors.xml, lb_speech_orb_not_recording_pulsed). */
+        private const val LIGHT_ORB_BRIGHTNESS_ALPHA = 2f / 3
+        /** leanback's lb_search_orb_pulse_duration_ms (values/integers.xml). */
+        private const val PULSE_DURATION_MS = 1000L
         /** MotionTokens.DurationShort4 = 200.0, https://raw.githubusercontent.com/androidx/androidx/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens/MotionTokens.kt */
         private const val VOLUME_LEVEL_DURATION_MS = 200L
         private val TAG = SuggestionStripView::class.java.simpleName

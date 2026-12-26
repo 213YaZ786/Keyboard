@@ -34,7 +34,9 @@ import helium314.keyboard.latin.R
 import helium314.keyboard.latin.SuggestedWords
 import helium314.keyboard.latin.SuggestedWords.SuggestedWordInfo
 import helium314.keyboard.latin.database.ClipboardDao
-import helium314.keyboard.latin.dictation.VoiceMissingView
+import helium314.keyboard.latin.dictation.DictationErrorView
+import helium314.keyboard.latin.dictation.SensorUse
+import helium314.keyboard.latin.dictation.SensorUseDialog
 import helium314.keyboard.latin.dictionary.Dictionary
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.suggestions.SuggestionStripView
@@ -42,11 +44,13 @@ import helium314.keyboard.latin.utils.ResourceUtils
 import helium314.keyboard.latin.utils.ToolbarKey
 import helium314.keyboard.latin.utils.prefs
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
@@ -54,7 +58,7 @@ import org.robolectric.shadows.ShadowLooper
 /**
  * The keyboard itself, as LatinIME makes it at each showing: the letters, the symbols, a long press panel, the
  * suggestion bar with words, a number, a phone, a password and a URL field, the emoji page, the clipboard page (empty and
- * with three clips), the toolbar expanded and the bar's "Language is not installed" message, in every variant of ScreenshotBase (with Glass effects off, the Material style). The input
+ * with three clips), the toolbar expanded and the pop-ups about the microphone, in every variant of ScreenshotBase (with Glass effects off, the Material style). The input
  * service and the touches are HeliBoard's InputTest's (setupService with its shadows, onCreateInputView then
  * reloadMainKeyboard, a MotionEvent sent to the main keyboard view, the delayed tasks run for a long press):
  * https://github.com/HeliBorg/HeliBoard/blob/main/app/src/test/java/helium314/keyboard/InputTest.kt#InputTest
@@ -406,12 +410,63 @@ class KeyboardScreenshotTest : ScreenshotBase() {
         inputView!!.findViewById<SuggestionStripView>(R.id.suggestion_strip_view).setToolbarVisibility(true)
     }) { Keyboard() }
 
-    // The mic with nobody to listen: DictationController.start's message in the bar, VoiceMissingView
-    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/test/java/helium314/keyboard/InputTest.kt#InputTest
+    // Point 70: the five pop-ups about the microphone (DictationPermissionActivity), each drawn alone as the settings'
+    // dialogs are, one state per test as Now in Android's
+    // https://raw.githubusercontent.com/android/nowinandroid/main/feature/foryou/impl/src/test/kotlin/com/google/samples/apps/nowinandroid/feature/foryou/impl/ForYouScreenScreenshotTests.kt#ForYouScreenScreenshotTests
     @Test
-    fun voiceMissing() = captureMultiDevice("keyboard_voice_missing", window = true, interact = {
-        inputView!!.findViewById<SuggestionStripView>(R.id.suggestion_strip_view).showMessage(VoiceMissingView(latinIME) {})
-    }) { Keyboard() }
+    fun microphoneOff() = captureMultiDevice("microphone_off") { SensorUseDialog(SensorUse.OFF, {}, {}) }
+
+    @Test
+    fun microphoneCall() = captureMultiDevice("microphone_call") { SensorUseDialog(SensorUse.CALL, {}, {}) }
+
+    @Test
+    fun microphoneRefused() = captureMultiDevice("microphone_refused") { SensorUseDialog(SensorUse.REFUSED, {}, {}) }
+
+    @Test
+    fun microphoneLanguage() = captureMultiDevice("microphone_language") { SensorUseDialog(SensorUse.LANGUAGE, {}, {}) }
+
+    @Test
+    fun languageMissing() = captureMultiDevice("language_missing") { SensorUseDialog(SensorUse.INSTALL, {}, {}) }
+
+    // Every line a failed dictation leaves in the bar, whole, from the bar of a 360 dp phone with its two pinned keys to the
+    // same with Translate and 200 % text: no word split, nothing cut, never under 14 dp
+    // https://raw.githubusercontent.com/LineageOS/android_frameworks_base/lineage-23.0/core/java/android/widget/TextView.java#suggestedSizeFitsInSpace
+    @Test
+    fun messagesFitTheBar() {
+        makeInputView()
+        val messages = listOf(
+            R.string.dictation_error_audio, R.string.dictation_error_busy, R.string.dictation_error_server,
+            R.string.dictation_error_network, R.string.dictation_error_network_timeout, R.string.dictation_error_too_many,
+            R.string.dictation_error_client, R.string.dictation_error_permissions, R.string.dictation_error_no_match,
+            R.string.dictation_error_speech_timeout,
+        )
+        val savedFontScale = RuntimeEnvironment.getFontScale()
+        try {
+            for (fontScale in listOf(1f, 2f)) for (width in listOf(148, 188)) for (message in messages) {
+                RuntimeEnvironment.setFontScale(fontScale)
+                val density = latinIME.resources.displayMetrics.density
+                val view = DictationErrorView(latinIME, message)
+                view.measure(
+                    View.MeasureSpec.makeMeasureSpec((width * density).toInt(), View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(ResourceUtils.getSuggestionStripHeight(latinIME.resources), View.MeasureSpec.EXACTLY)
+                )
+                view.layout(0, 0, view.measuredWidth, view.measuredHeight)
+                val text = view.allViews.filterIsInstance<TextView>().single()
+                val where = "${text.text} at $width dp, font $fontScale, ${text.textSize / density} dp"
+                assertTrue(where, text.width <= view.width)
+                assertTrue(where, text.textSize >= 14 * density - 1)
+                assertTrue(where, text.layout.height <= view.height)
+                assertEquals(where, text.text.toString(), text.layout.text.toString())
+                for (line in 0 until text.layout.lineCount) {
+                    assertEquals(where, 0, text.layout.getEllipsisCount(line))
+                    val end = text.layout.getLineEnd(line)
+                    assertTrue(where, end == text.text.length || text.text[end - 1] == ' ')
+                }
+            }
+        } finally {
+            RuntimeEnvironment.setFontScale(savedFontScale)
+        }
+    }
 
     // A letter held down, the long press timer not run: the key's preview callout over it (MainKeyboardView.java:409
     // showKeyPreview, KeyPreviewChoreographer.placeAndShowKeyPreview)
@@ -466,9 +521,9 @@ class KeyboardScreenshotTest : ScreenshotBase() {
         first.performLongClick()
     }) { Keyboard() }
 
-    // Dictation listening: the mic as the stop button (DictationController.kt:128 begin calls ime.setDictating(true), which
-    // SuggestionStripView.kt:472 setDictating draws). The controller's own start path needs a recognizer and Robolectric
-    // has no SpeechRecognizer shadow, so the strip's call is made as begin makes it.
+    // Dictation listening: the mic as the stop button on its disc (DictationController.begin calls ime.setDictating(true),
+    // which SuggestionStripView.setDictating draws). The strip's call alone is made; the controller's whole path is in
+    // DictationMicrophoneTest.
     // https://raw.githubusercontent.com/HeliBorg/HeliBoard/106386356f0ff5b13ab6617bca4d1cea4d9513e6/app/src/test/java/helium314/keyboard/InputTest.kt#InputTest
     @Test
     fun dictation() = captureMultiDevice("keyboard_dictation", window = true, interact = {

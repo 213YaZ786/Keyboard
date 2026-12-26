@@ -74,17 +74,6 @@ class GlassKeyDrawable(private val look: GlassLook, private val kind: Kind, cont
     private var shader: Any? = null
 
     /**
-     * Kept in its pressed look without a finger: the mic while it dictates (the stop button). Redrawn on change,
-     * Drawable.invalidateSelf https://developer.android.com/reference/android/graphics/drawable/Drawable#invalidateSelf()
-     */
-    var held = false
-        set(value) {
-            if (field == value) return
-            field = value
-            invalidateSelf()
-        }
-
-    /**
      * How much the key glows, 0 (at rest) to 1 (its pressed look), set by KeyboardView just before it draws the key
      * and put back to 0 after: the background is one drawable for all the keys of its kind, the light is the key's own.
      * Colour mix: androidx.compose.ui.graphics.lerp (https://developer.android.com/reference/kotlin/androidx/compose/ui/graphics/package-summary#lerp(androidx.compose.ui.graphics.Color,androidx.compose.ui.graphics.Color,kotlin.Float))
@@ -204,9 +193,9 @@ class GlassKeyDrawable(private val look: GlassLook, private val kind: Kind, cont
             if (w <= 0f || h <= 0f) return
             radius = min(pillRadiusDp * density, min(w, h) / 2f)
         }
-        var tint = if (pressed || held) pressedTint else normalTint
+        var tint = if (pressed) pressedTint else normalTint
         // Keyboard: easter eggs 4 and 5, KeyLight lights the key by [lit], from its look at rest to its pressed look
-        if (lit > 0f && !(pressed || held)) tint = lerp(normalTint, pressedTint, lit)
+        if (lit > 0f && !pressed) tint = lerp(normalTint, pressedTint, lit)
         val savedX = originX
         val savedY = originY
         originX += dx; originY += dy
