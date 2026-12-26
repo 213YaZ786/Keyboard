@@ -122,7 +122,9 @@ jobs:
       # compile does. The unit tests are pure Kotlin with no Android
       # dependency, so a red one here is a real failure and not flake.
       - name: Build and test
-        run: gradle --stacktrace assembleDebug assembleRelease testDebugUnitTest
+        # Dependabot does not write the libraries' fingerprints: on a pull request a moved library only warns, a push to main stays strict.
+        # https://docs.gradle.org/9.3.0/userguide/dependency_verification.html#sec:disabling-verification
+        run: gradle -I .github/mirror.init.gradle --dependency-verification ${{ github.event_name == 'pull_request' && 'lenient' || 'strict' }} --stacktrace assembleDebug assembleRelease testDebugUnitTest
 
       # No ABI splits: Keyboard ships no native code of its own, so every
       # split would be the same bytes under a different name. The two builds
@@ -220,7 +222,7 @@ jobs:
       # but the report is worth reading before a release.
       - name: Lint
         continue-on-error: true
-        run: gradle --stacktrace :app:lintRelease
+        run: gradle -I .github/mirror.init.gradle --dependency-verification ${{ github.event_name == 'pull_request' && 'lenient' || 'strict' }} --stacktrace :app:lintRelease
 
       - name: Upload the reports
         if: ${{ always() }}
