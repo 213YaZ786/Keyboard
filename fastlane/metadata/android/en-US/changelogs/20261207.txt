@@ -1,0 +1,5 @@
+New
+The settings have the same background, cards and first page as our other apps.
+
+Fixes
+The settings' titles and texts have the same sizes as in our other apps.
