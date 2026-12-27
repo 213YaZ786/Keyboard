@@ -183,7 +183,7 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
     "debugNoMinifyImplementation"("androidx.compose.ui:ui-tooling")
     implementation("androidx.navigation:navigation-compose:2.9.8")
-    implementation("com.google.zxing:core:3.5.4") // a clip's QR code (point 32), Apache-2.0, the version Contacts uses
+    implementation("com.google.zxing:core:3.6.0") // a clip's QR code (point 32), Apache-2.0, the version Contacts uses
     implementation("sh.calvin.reorderable:reorderable:3.1.0") // for easier re-ordering
     implementation("com.github.skydoves:colorpicker-compose:1.3.0") // for user-defined colors
     // Easter eggs (point 21): Konfetti's View version (ISC, https://github.com/DanielMartinus/Konfetti), 2.2.0. Reads nothing,
