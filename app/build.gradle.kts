@@ -2,7 +2,7 @@ import com.android.build.api.variant.ApplicationVariant
 
 plugins {
     id("com.android.application")
-    kotlin("plugin.serialization") version "2.4.21"
+    kotlin("plugin.serialization") version "2.5.0"
     kotlin("plugin.compose") version "2.4.21"
     // Screens drawn on the JVM and compared, Roborazzi's README setup
     // (https://github.com/takahirom/roborazzi/blob/main/README.md): the suite's version, written out here since this
