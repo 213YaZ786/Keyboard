@@ -165,7 +165,7 @@ dependencies {
     implementation("androidx.autofill:autofill:1.3.0")
     implementation("androidx.viewpager2:viewpager2:1.1.0")
     implementation("androidx.lifecycle:lifecycle-process:2.9.4") // the update kit's ProcessLifecycleOwner, Modules' catalogue version
-    implementation("androidx.fragment:fragment:1.8.9") // registerForActivityResult needs Fragment 1.3+ (lint InvalidFragmentVersionForActivityResult)
+    implementation("androidx.fragment:fragment:1.9.2") // registerForActivityResult needs Fragment 1.3+ (lint InvalidFragmentVersionForActivityResult)
 
     // kotlin
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
