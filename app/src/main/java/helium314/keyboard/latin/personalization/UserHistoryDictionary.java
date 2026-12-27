@@ -29,9 +29,14 @@ import java.util.Map;
 public class UserHistoryDictionary extends ExpandableBinaryDictionary {
     public static final String NAME = UserHistoryDictionary.class.getSimpleName();
 
+    private final UserPhrases mPhrases;
+
     // TODO: Make this constructor private
     UserHistoryDictionary(final Context context, final Locale locale) {
         super(context, getUserHistoryDictName(NAME, locale, null), locale, Dictionary.TYPE_USER_HISTORY, null);
+        // beside the history, its name begun as the history's: forgetting everything removes both
+        mPhrases = new UserPhrases(this,
+                new File(context.getFilesDir(), getUserHistoryDictName(NAME, locale, null) + ".phrases"));
         if (mLocale != null && mLocale.toString().length() > 1) {
             reloadDictionaryIfRequired();
         }
@@ -87,5 +92,35 @@ public class UserHistoryDictionary extends ExpandableBinaryDictionary {
     public boolean isValidWord(final String word) {
         // Strings out of this dictionary should not be considered existing words.
         return false;
+    }
+
+    public UserPhrases getPhrases() {
+        return mPhrases;
+    }
+
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/0c60dff/app/src/main/java/helium314/keyboard/latin/dictionary/ExpandableBinaryDictionary.java#clear
+    @Override
+    public void clear() {
+        super.clear();
+        mPhrases.clear();
+    }
+
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/0c60dff/app/src/main/java/helium314/keyboard/latin/dictionary/ExpandableBinaryDictionary.java#onFinishInput
+    @Override
+    public void onFinishInput() {
+        super.onFinishInput();
+        mPhrases.write();
+    }
+
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/0c60dff/app/src/main/java/helium314/keyboard/latin/dictionary/ExpandableBinaryDictionary.java#removeUnigramEntryDynamically
+    @Override
+    public void removeUnigramEntryDynamically(final String word) {
+        super.removeUnigramEntryDynamically(word);
+        mPhrases.removeWord(word);
+    }
+
+    @Override
+    protected boolean erasesRemovedWords() {
+        return true;
     }
 }

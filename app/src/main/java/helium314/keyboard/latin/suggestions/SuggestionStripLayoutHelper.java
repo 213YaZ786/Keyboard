@@ -48,12 +48,15 @@ import helium314.keyboard.latin.SuggestedWords.SuggestedWordInfo;
 import helium314.keyboard.latin.common.ColorType;
 import helium314.keyboard.latin.common.Colors;
 import helium314.keyboard.latin.dictionary.Dictionary;
+import helium314.keyboard.latin.personalization.Phrase;
+import helium314.keyboard.latin.personalization.PhraseChain;
 import helium314.keyboard.latin.settings.Settings;
 import helium314.keyboard.latin.settings.SettingsValues;
 import helium314.keyboard.latin.utils.ResourceUtils;
 import helium314.keyboard.latin.utils.ViewLayoutUtils;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 
 final class SuggestionStripLayoutHelper {
     private static final int DEFAULT_SUGGESTIONS_COUNT_IN_STRIP = 3;
@@ -389,6 +392,9 @@ final class SuggestionStripLayoutHelper {
         final int wordCountToShow = suggestedWords.getWordCountToShow();
         final int startIndexOfMoreSuggestions = setupWordViewsAndReturnStartIndexOfMoreSuggestions(
                 suggestedWords, mSuggestionsCountInStrip);
+        if (layoutPhrase(context, suggestedWords, stripView)) {
+            return 1;
+        }
         final TextView centerWordView = mWordViews.get(mCenterPositionInStrip);
         final int stripWidth = stripView.getWidth();
         final int centerWidth = getSuggestionWidth(mCenterPositionInStrip, stripWidth);
@@ -432,6 +438,86 @@ final class SuggestionStripLayoutHelper {
             }
         }
         return startIndexOfMoreSuggestions;
+    }
+
+    /**
+     * Keyboard: a usual phrase over the last two places of our layout, on the main word's pill, the next word in the
+     * first. Never shrunk: its last words go until it fits, and under two words the bar stays as without a phrase.
+     * Its view is tagged with what it writes, the words of the bar with their index.
+     */
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/0c60dff/app/src/main/java/helium314/keyboard/latin/suggestions/SuggestionStripLayoutHelper.java#L326-L381
+    // not ported: layoutAndReturnStartIndexOfMoreSuggestions (in app/src/main/java/helium314/keyboard/latin/suggestions/SuggestionStripLayoutHelper.java#layoutAndReturnStartIndexOfMoreSuggestions)
+    private boolean layoutPhrase(final Context context, final SuggestedWords suggestedWords,
+            final ViewGroup stripView) {
+        final SuggestedWordInfo phraseInfo = suggestedWords.mPhraseInfo;
+        final int stripWidth = stripView.getWidth();
+        if (!mOwnLayout || phraseInfo == null || phraseInfo.mPhrase == null || stripWidth <= 0
+                || !suggestedWords.isPrediction() || suggestedWords.isEmpty()) {
+            return false;
+        }
+        final TextView wordView = mWordViews.get(0);
+        final TextView phraseView = mWordViews.get(1);
+        final int pad = (int) (8 * stripView.getResources().getDisplayMetrics().density); // the pill's round ends
+        final float phraseWeight = 1.0f - getSuggestionWeight(0);
+        final int phraseWidth = (int) (stripWidth * phraseWeight) - mPadding - pad * 2;
+        KeyboardTypeface.applyToTextView(phraseView);
+        final SuggestedWordInfo wordInfo = getPhraseThatFits(phraseInfo, phraseWidth, phraseView.getPaint());
+        if (wordInfo == null) {
+            return false;
+        }
+        for (int positionInStrip = 0; positionInStrip < mSuggestionsCountInStrip; positionInStrip++) {
+            mWordViews.get(positionInStrip).setTag(null);
+        }
+
+        mMoreSuggestionsAvailable = suggestedWords.size() > 1;
+        wordView.setTag(0);
+        wordView.setText(getStyledSuggestedWord(suggestedWords, 0));
+        wordView.setTextColor(getSuggestionTextColor(suggestedWords, 0));
+        KeyboardTypeface.applyToTextView(wordView);
+        layoutWord(context, 0, getSuggestionWidth(0, stripWidth));
+        stripView.addView(wordView);
+        setLayoutWeight(wordView, getSuggestionWeight(0), ViewGroup.LayoutParams.MATCH_PARENT);
+
+        final Spannable spannedPhrase = new SpannableString(wordInfo.mWord);
+        addStyleSpan(spannedPhrase, BOLD_SPAN);
+        phraseView.setTag(wordInfo);
+        phraseView.setText(spannedPhrase);
+        phraseView.setTextColor(mColorAutoCorrect);
+        if (mGlass) {
+            if (mPills[1] == null) {
+                mPills[1] = GlassKeyDrawable.Companion.forAutocorrect(phraseView.getContext(), mColors, phraseView);
+            }
+            phraseView.setBackground(mPills[1]);
+        }
+        layoutWord(context, 1, phraseWidth);
+        stripView.addView(phraseView);
+        setLayoutWeight(phraseView, phraseWeight, ViewGroup.LayoutParams.MATCH_PARENT);
+        return true;
+    }
+
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/0c60dff/app/src/main/java/helium314/keyboard/latin/suggestions/SuggestionStripLayoutHelper.java#L530-L537
+    // not ported: getTextScaleX (in app/src/main/java/helium314/keyboard/latin/suggestions/SuggestionStripLayoutHelper.java#getTextScaleX)
+    @Nullable
+    private static SuggestedWordInfo getPhraseThatFits(final SuggestedWordInfo phraseInfo, final int maxWidth,
+            final TextPaint paint) {
+        final Phrase phrase = phraseInfo.mPhrase;
+        final String[] words = phraseInfo.mWord.split(" ");
+        for (int count = words.length; count >= PhraseChain.kMinNextEntriesSize; count--) {
+            final String text = TextUtils.join(" ", Arrays.copyOf(words, count));
+            final Spannable spannedText = new SpannableString(text);
+            addStyleSpan(spannedText, BOLD_SPAN);
+            paint.setTextScaleX(1.0f);
+            if (getTextWidth(spannedText, paint) > maxWidth) {
+                continue;
+            }
+            final SuggestedWordInfo info = new SuggestedWordInfo(text, phraseInfo.mPrevWordsContext, phraseInfo.mScore,
+                    phraseInfo.mKindAndFlags, phraseInfo.mSourceDict, phraseInfo.mIndexOfTouchPointOfSecondWord,
+                    phraseInfo.mAutoCommitFirstWordConfidence);
+            info.mPhrase = new Phrase(phrase.getKey(), phrase.getValue().subList(0, count),
+                    phrase.getSuggestion_freq(), phrase.getLast_access_time());
+            return info;
+        }
+        return null;
     }
 
     /**

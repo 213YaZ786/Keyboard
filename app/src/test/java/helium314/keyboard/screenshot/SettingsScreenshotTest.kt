@@ -98,6 +98,16 @@ import helium314.keyboard.latin.utils.KeyboardInfo
 import helium314.keyboard.latin.utils.PointerData
 import helium314.keyboard.latin.utils.Suggestion
 import org.junit.Before
+import android.graphics.drawable.Drawable
+import android.os.SystemClock
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import helium314.keyboard.latin.personalization.Learned
+import helium314.keyboard.latin.personalization.LearnedWord
+import helium314.keyboard.latin.personalization.LearnedWords
+import helium314.keyboard.latin.personalization.Phrase
+import helium314.keyboard.settings.screens.NeverLearnScreen
+import kotlinx.coroutines.awaitCancellation
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.edit
 import helium314.keyboard.keyboard.KeyboardSwitcher
@@ -120,6 +130,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowSystemClock
+import java.time.Duration
 import java.util.Locale
 
 /**
@@ -336,9 +348,94 @@ class SettingsScreenshotTest : ScreenshotBase() {
     fun textReplacement() = captureMultiDevice("settings_text_replacement") { PersonalDictionariesScreen {} }
 
     @Test
-    fun personalDictionary() = captureMultiDevice("settings_personal_dictionary") {
-        PersonalDictionaryScreen(onClickBack = {}, locale = Locale.ENGLISH)
+    fun personalDictionary() = captureMultiDevice("settings_personal_dictionary", interact = { part(R.string.saved_part) }) {
+        PersonalDictionaryScreen(onClickBack = {}, locale = Locale.ENGLISH, learnedWords = learnedWords(null))
     }
+
+    // Points 72 and 73: what the keyboard learned, given to the page, since no native library reads a history on the JVM
+    // https://raw.githubusercontent.com/213YaZ786/Frontr/main/app/src/main/java/com/frontr/app/feature/accounts/FoldersScreen.kt#FoldersContent
+    private fun learnedWords(answer: Result<Learned>?) = object : LearnedWords {
+        override suspend fun getLearned() = answer ?: awaitCancellation()
+        override suspend fun removeWord(word: String) = Result.success(true)
+        override suspend fun removePhrase(phrase: Phrase) = Result.success(true)
+    }
+
+    private val OCTOBER_2025 = 1760270400 // the 12th, noon: its text never changes
+    // Robolectric's clock starts at 1970: three days on, so today and yesterday are both past it
+    private val now by lazy {
+        ShadowSystemClock.advanceBy(Duration.ofDays(3))
+        (SystemClock.uptimeMillis() / 1000).toInt()
+    }
+    private val learned get() = Learned(
+        listOf(LearnedWord("Tizi", now), LearnedWord("azul", now), LearnedWord("tanemmirt", now - 86400),
+            LearnedWord("anticonstitutionnellement", now - 86400), LearnedWord("مرحبا", OCTOBER_2025), LearnedWord("inchallah", OCTOBER_2025)),
+        listOf(Phrase(listOf("call"), listOf("you", "back", "tonight"), 3, now), Phrase(listOf("see"), listOf("you", "tomorrow"), 4, OCTOBER_2025))
+    )
+    private val nothing = Result.success(Learned(emptyList(), emptyList()))
+
+    private fun part(title: Int) {
+        compose.onNodeWithText(compose.activity.getString(title)).performClick()
+        settle(false)
+    }
+
+    private fun page(answer: Result<Learned>?): @Composable () -> Unit = {
+        PersonalDictionaryScreen(onClickBack = {}, locale = Locale.ENGLISH, learnedWords = remember { learnedWords(answer) })
+    }
+
+    @Test
+    fun learnedWordsPart() = captureMultiDevice("settings_learned_words", body = page(Result.success(learned)))
+
+    @Test
+    fun learnedPhrasesPart() = captureMultiDevice("settings_learned_phrases", interact = { part(R.string.phrases_part) }, body = page(Result.success(learned)))
+
+    @Test
+    fun learnedWordsEmpty() = captureMultiDevice("settings_learned_words_empty", body = page(nothing))
+
+    @Test
+    fun learnedPhrasesEmpty() = captureMultiDevice("settings_learned_phrases_empty", interact = { part(R.string.phrases_part) }, body = page(nothing))
+
+    @Test
+    fun learnedWordsUnread() = captureMultiDevice("settings_learned_words_unread", body = page(Result.failure(IllegalStateException())))
+
+    @Test
+    fun learnedWordsLoading() = captureMultiDevice("settings_learned_words_loading", held = true, body = page(null))
+
+    // The cross forgets the word at once, the phrases that hold it with it
+    @Test
+    fun forgetAWord() {
+        draw(plain = false, dark = false, held = false, body = page(Result.success(learned)))
+        compose.onNodeWithText("Tizi").assertExists()
+        compose.onAllNodesWithContentDescription(compose.activity.getString(R.string.forget))[0].performClick()
+        settle(false)
+        compose.onNodeWithText("Tizi").assertDoesNotExist()
+        compose.onNodeWithText("azul").assertExists()
+    }
+
+    private val apps = listOf(
+        Triple("org.example.bank", "Bank", null), Triple("org.example.notes", "Notes", null),
+        Triple("org.example.long", "An application with a very long name indeed", null), Triple("org.example.mail", "Mail", null),
+    )
+
+    private fun neverLearn(name: String, held: Boolean = false, getPackages: () -> List<Triple<String, String, Drawable?>>) {
+        val prefs = compose.activity.prefs()
+        prefs.edit(commit = true) { putStringSet(Settings.PREF_NEVER_LEARN_APPS, setOf("org.example.mail")) }
+        try {
+            captureMultiDevice(name, held = held, interact = { if (!held) waitForApps() }) { NeverLearnScreen({}) { getPackages() } }
+        } finally {
+            prefs.edit(commit = true) { remove(Settings.PREF_NEVER_LEARN_APPS) }
+        }
+    }
+
+    // the list is read on the IO dispatcher, out of Compose's idle clock
+    private fun waitForApps() = compose.waitUntil(5000) {
+        compose.onAllNodes(hasText("Mail") or hasText(compose.activity.getString(R.string.never_learn_apps_empty))).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    @Test
+    fun neverLearnApps() = neverLearn("settings_never_learn") { apps }
+
+    @Test
+    fun neverLearnAppsEmpty() = neverLearn("settings_never_learn_empty") { emptyList() }
 
     @Test
     fun languages() = captureMultiDevice("settings_languages") { LanguageScreen {} }

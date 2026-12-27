@@ -16,6 +16,7 @@ import helium314.keyboard.latin.common.StringUtils;
 import helium314.keyboard.latin.common.StringUtilsKt;
 import helium314.keyboard.latin.define.DebugFlags;
 import helium314.keyboard.latin.dictionary.Dictionary;
+import helium314.keyboard.latin.personalization.Phrase;
 import helium314.keyboard.latin.settings.Settings;
 
 import java.util.ArrayList;
@@ -66,6 +67,9 @@ public class SuggestedWords {
     protected final ArrayList<SuggestedWordInfo> mSuggestedWordInfoList;
     @Nullable
     public final ArrayList<SuggestedWordInfo> mRawSuggestions;
+    /** A usual phrase to show beside the next word, never one of the words; its {@link SuggestedWordInfo#mPhrase} is set. */
+    @Nullable
+    public SuggestedWordInfo mPhraseInfo = null;
 
     public SuggestedWords(@NonNull final ArrayList<SuggestedWordInfo> suggestedWordInfoList,
             @Nullable final ArrayList<SuggestedWordInfo> rawSuggestions,
@@ -288,6 +292,10 @@ public class SuggestedWords {
          */
         @Nullable
         public String mWordToReplace = null;
+
+        /** The user's own run of words this suggestion writes, null for a word. */
+        @Nullable
+        public Phrase mPhrase = null;
 
         /**
          * Create a new suggested word info.

@@ -162,6 +162,9 @@ public class SettingsValues {
     private final boolean mOverrideShowingSuggestions;
     public final boolean mSuggestClipboardContent;
     public final boolean mIncognitoModeEnabled;
+    /** The app being written in is one of the user's "Apps never learned from". */
+    public final boolean mNeverLearnApp;
+    public final boolean mSuggestPhrases;
     public final boolean mLongPressSymbolsForNumpad;
 
     // From the input box
@@ -279,8 +282,13 @@ public class SettingsValues {
                   || !prefs.getBoolean(Settings.PREF_ALWAYS_SHOW_SUGGESTIONS_EXCEPT_WEB_TEXT, Defaults.PREF_ALWAYS_SHOW_SUGGESTIONS_EXCEPT_WEB_TEXT));
         mSuggestionsEnabled = prefs.getBoolean(Settings.PREF_SHOW_SUGGESTIONS, Defaults.PREF_SHOW_SUGGESTIONS)
             && (mInputAttributes.mShouldShowSuggestions || mOverrideShowingSuggestions) && !mSuggestionStripHiddenPerUserSettings;
+        mNeverLearnApp = mInputAttributes.mTargetApplicationPackageName != null
+                && prefs.getStringSet(Settings.PREF_NEVER_LEARN_APPS, Defaults.PREF_NEVER_LEARN_APPS)
+                    .contains(mInputAttributes.mTargetApplicationPackageName);
         mIncognitoModeEnabled = prefs.getBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, Defaults.PREF_ALWAYS_INCOGNITO_MODE) || mInputAttributes.mNoLearning
-                || mInputAttributes.mIsPasswordField;
+                || mInputAttributes.mIsPasswordField || mNeverLearnApp;
+        mSuggestPhrases = mUsePersonalizedDicts && !mIncognitoModeEnabled
+                && prefs.getBoolean(Settings.PREF_SUGGEST_PHRASES, Defaults.PREF_SUGGEST_PHRASES);
         mBottomRowScale = Settings.readBottomRowScale(prefs, isLandscape, isFolded);
         mSpaceSwipeHorizontal = Settings.readHorizontalSpaceSwipe(prefs);
         mSpaceSwipeVertical = Settings.readVerticalSpaceSwipe(prefs);

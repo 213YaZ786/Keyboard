@@ -13,6 +13,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import helium314.keyboard.keyboard.Keyboard;
+import helium314.keyboard.latin.SuggestedWords.SuggestedWordInfo;
 import helium314.keyboard.latin.common.ComposedData;
 import helium314.keyboard.latin.dictionary.Dictionary;
 import helium314.keyboard.latin.dictionary.DictionaryStats;
@@ -106,6 +107,15 @@ public interface DictionaryFacilitator {
 
     /** removes the word from all editable dictionaries, and adds it to a blacklist in case it's in a read-only dictionary */
     void removeWord(String word);
+
+    /** The user's own usual phrase after these words, null without one. */
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/0c60dff/app/src/main/java/helium314/keyboard/latin/DictionaryFacilitatorImpl.kt#getSuggestions
+    // not ported: getSuggestions (in app/src/main/java/helium314/keyboard/latin/DictionaryFacilitatorImpl.kt#getSuggestions)
+    @Nullable
+    default SuggestedWordInfo getPhraseSuggestion(@NonNull final NgramContext ngramContext,
+            @NonNull final SettingsValuesForSuggestion settingsValuesForSuggestion) {
+        return null;
+    }
 
     void closeDictionaries();
 

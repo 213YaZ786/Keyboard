@@ -1,0 +1,4 @@
+New
+The bar offers a phrase you often write, whole, from the third time.
+Settings, Personal dictionary: every word and phrase learned, by day; forget one, or all of them.
+Apps never learned from: choose the apps where nothing is learned. Incognito and password fields already teach nothing.

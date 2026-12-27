@@ -21,6 +21,8 @@ import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.keyboard.MainKeyboardView
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.ShadowFacilitator2.Companion.lastAddedWord
+import helium314.keyboard.latin.ShadowFacilitator2.Companion.lastNgramContext
+import helium314.keyboard.latin.personalization.Phrase
 import helium314.keyboard.latin.SuggestedWords.SuggestedWordInfo
 import helium314.keyboard.latin.common.Constants
 import helium314.keyboard.latin.common.LocaleUtils.constructLocale
@@ -566,6 +568,27 @@ class InputLogicTest {
         input('b')
         assertEquals("this b", text)
         assertEquals("b", composingText)
+    }
+
+    // Keyboard: point 73, a phrase as DictionaryFacilitatorImpl.getPhraseSuggestion makes it, picked as a word of the strip
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/0c60dff/app/src/main/java/helium314/keyboard/latin/inputlogic/InputLogic.java
+    @Test fun `picking a phrase writes it whole, spaced, and learns it after its words`() {
+        val info = SuggestedWordInfo("vais bien merci", "je", 0, SuggestedWordInfo.KIND_PREDICTION, null,
+            SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE)
+        info.mPhrase = Phrase(listOf("je"), listOf("vais", "bien", "merci"), 3, 1)
+        // after a typed space, then after a picked word, whose space is still to come
+        for (start in listOf({ setText("je ") }, { setText(""); pickSuggestion("je") })) {
+            start()
+            lastAddedWord = ""
+            latinIME.pickSuggestionManually(info)
+            checkConnectionConsistency()
+            assertEquals("je vais bien merci", text)
+            assertEquals("vais bien merci", lastAddedWord) // cut into its words by addToUserHistory, each after the ones before
+            assertEquals("je", lastNgramContext?.getNthPrevWord(1).toString())
+            input('d')
+            assertEquals("je vais bien merci d", text)
+            assertEquals("d", composingText)
+        }
     }
 
     @Test fun `autospace works in URL field when input isn't URL`() {
@@ -1589,8 +1612,10 @@ class ShadowFacilitator2 {
                          ngramContext: NgramContext, timeStampInSeconds: Long,
                          blockPotentiallyOffensive: Boolean) {
         lastAddedWord = suggestion
+        lastNgramContext = ngramContext
     }
     companion object {
         var lastAddedWord = ""
+        var lastNgramContext: NgramContext? = null
     }
 }

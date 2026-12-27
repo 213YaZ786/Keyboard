@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -222,6 +223,8 @@ fun <T: Any?> SearchScreen(
     menu: List<Pair<String, () -> Unit>>? = null,
     empty: (@Composable () -> Unit)? = null,
     bottomInset: Dp = 0.dp, // room under the list for a button floating over it
+    header: (@Composable () -> Unit)? = null, // Keyboard: above the items, scrolled with them
+    list: (LazyListScope.(String) -> Unit)? = null, // Keyboard: the page's own lazy list for what is typed, in place of the items
     content: @Composable (ColumnScope.() -> Unit)? = null,
 ) {
     // searchText and showSearch should have the same remember or rememberSaveable
@@ -308,10 +311,10 @@ fun <T: Any?> SearchScreen(
                             content()
                         }
                     } else {
-                        val items = filteredItems(searchText.text)
+                        val items = if (list == null) filteredItems(searchText.text) else emptyList()
                         // nothing to list: the page's own empty state when nothing is typed, else "No results", centred
                         // under the header (EmptyZone, Modules' kit)
-                        if (items.isEmpty()) {
+                        if (items.isEmpty() && list == null && header == null) {
                             Box(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding() + 8.dp)) {
                                 if (searchText.text.isBlank() && empty != null) empty()
                                 else EmptyZone(title = stringResource(R.string.search_no_results), message = "", modifier = Modifier.fillMaxSize())
@@ -330,7 +333,12 @@ fun <T: Any?> SearchScreen(
                             ),
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            itemsIndexed(items) { index, item ->
+                            if (header != null) item(key = "header") { header() }
+                            if (list != null) list(searchText.text)
+                            else if (items.isEmpty()) item(key = "empty") {
+                                if (searchText.text.isBlank() && empty != null) empty()
+                                else EmptyZone(title = stringResource(R.string.search_no_results), message = "")
+                            } else itemsIndexed(items) { index, item ->
                                 // the row's corners: Modules' segmentedShape (ListItemDefaults.segmentedShapes of Material 3 with
                                 // ShapeDefaults.ExtraLarge 28 dp outside and ExtraSmall 4 dp inside; one row, all four outer)
                                 ZoneSurface(shape = segmentedShape(index, items.size), modifier = Modifier.fillMaxWidth()) {

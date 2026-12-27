@@ -21,7 +21,12 @@ import helium314.keyboard.settings.screens.DictionaryScreen
 import helium314.keyboard.settings.screens.LanguageScreen
 import helium314.keyboard.settings.screens.MainSettingsScreen
 import helium314.keyboard.settings.screens.MoreSettingsScreen
+import helium314.keyboard.settings.screens.NeverLearnScreen
 import helium314.keyboard.settings.screens.PersonalDictionaryScreen
+import helium314.keyboard.latin.personalization.Learned
+import helium314.keyboard.latin.personalization.LearnedWord
+import helium314.keyboard.latin.personalization.LearnedWords
+import helium314.keyboard.latin.personalization.Phrase
 import helium314.keyboard.settings.screens.SubtypeScreen
 import helium314.keyboard.settings.screens.TextCorrectionScreen
 import org.junit.Before
@@ -54,13 +59,22 @@ class EdgeGutterTest : ScreenshotBase() {
     // "page|device|label" prefixes, each with the kit file that owns it. Empty while no offender is named.
     private val kitAllowlist = emptyList<String>()
 
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/0c60dff/app/src/main/java/helium314/keyboard/latin/dictionary/ExpandableBinaryDictionary.java#getWordPropertiesForSyncing
+    private val learnedWords = object : LearnedWords {
+        override suspend fun getLearned() = Result.success(Learned(listOf(LearnedWord("azul", 1760270400)), emptyList()))
+        override suspend fun removeWord(word: String) = Result.success(true)
+        override suspend fun removePhrase(phrase: Phrase) = Result.success(true)
+    }
+
     private val pages: List<Pair<String, @Composable () -> Unit>> = listOf(
         "MainSettingsScreen" to { MainSettingsScreen({}, {}, {}, {}, {}) },
         "MoreSettingsScreen" to { MoreSettingsScreen({}, {}, {}, {}, {}, {}, {}, {}, {}, {}) },
         "AppearanceScreen" to { AppearanceScreen {} },
         "TextCorrectionScreen" to { TextCorrectionScreen {} },
         "AdvancedScreen" to { AdvancedSettingsScreen {} },
-        "PersonalDictionaryScreen" to { PersonalDictionaryScreen(onClickBack = {}, locale = Locale.ENGLISH) },
+        "PersonalDictionaryScreen" to { PersonalDictionaryScreen(onClickBack = {}, locale = null) },
+        "Learned words" to { PersonalDictionaryScreen(onClickBack = {}, locale = Locale.ENGLISH, learnedWords = learnedWords) },
+        "NeverLearnScreen" to { NeverLearnScreen({}) { listOf(Triple("org.example.mail", "Mail", null)) } },
         "LanguageScreen" to { LanguageScreen {} },
         "SubtypeScreen" to { SubtypeScreen(initialSubtype = SettingsSubtype(Locale.ENGLISH, ""), onClickBack = {}) },
         "ColorsScreen" to { ColorsScreen(isNight = false, theme = "Mine") {} },

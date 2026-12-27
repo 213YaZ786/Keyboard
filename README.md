@@ -9,6 +9,9 @@ No account, no tracking, no ads.
 
 - Suggests and corrects words as you type, in several languages at once,
   with dictionaries fetched in one tap; a tap saves a word it does not know.
+- Offers a phrase you often write, whole, from the third time. Settings lists
+  every word and phrase learned, to forget one or all; incognito, password
+  fields and the apps you choose teach nothing.
 - Glide typing, worked out on the phone.
 - Dictation, written by [Language](https://github.com/213YaZ786/Language) or by
   the phone's own recognizer; a pop-up says it when the microphone is off.
@@ -67,6 +70,9 @@ marked, see [LICENSE-Apache-2.0](LICENSE-Apache-2.0) and
   (Apache-2.0): each new copy offered in the bar for two minutes.
 - [AdaptKey](https://github.com/m-froehlich/adaptkey) (GPL-3.0-or-later): each
   key learning where its user taps.
+- [Mozc](https://github.com/google/mozc) (BSD-3-Clause, see
+  [LICENSE-BSD-3-Clause](LICENSE-BSD-3-Clause)): when a usual phrase is offered,
+  and when it is dropped.
 - [ZXing](https://github.com/zxing/zxing) 3.5.4 (Apache-2.0): a clip shown as a
   QR code.
 - [Material Symbols](https://github.com/google/material-design-icons)

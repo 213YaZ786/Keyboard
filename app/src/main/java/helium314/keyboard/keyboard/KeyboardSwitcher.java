@@ -615,7 +615,7 @@ public final class KeyboardSwitcher {
      * https://github.com/florisboard/florisboard/blob/d92cf48825ef2d751c751b7f1838af9f87603ffb/app/src/main/kotlin/dev/patrickgold/florisboard/ime/keyboard3/ImeController.kt#L286-L297
      */
     private void withIncognitoMode(final boolean showIncognitoIcon) {
-        final boolean info = Settings.getValues().mInputAttributes.mNoLearning;
+        final boolean info = Settings.getValues().mInputAttributes.mNoLearning || Settings.getValues().mNeverLearnApp;
         final boolean isIncognitoMode = info || KtxKt.prefs(mThemeContext).getBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, Defaults.PREF_ALWAYS_INCOGNITO_MODE);
         mKeyboardViewWrapper.showIncognitoIcon(isIncognitoMode && showIncognitoIcon);
     }

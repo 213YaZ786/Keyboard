@@ -74,6 +74,9 @@ object Defaults {
     const val PREF_ALWAYS_SHOW_SUGGESTIONS = false
     const val PREF_ALWAYS_SHOW_SUGGESTIONS_EXCEPT_WEB_TEXT = true
     const val PREF_KEY_USE_PERSONALIZED_DICTS = true
+    const val PREF_SUGGEST_PHRASES = true
+    @JvmField
+    val PREF_NEVER_LEARN_APPS: Set<String> = emptySet()
     const val PREF_KEY_USE_DOUBLE_SPACE_PERIOD = true
     const val PREF_BLOCK_POTENTIALLY_OFFENSIVE = true
     // Keyboard: language key off, emoji key on: ?123, comma, emoji, space, period, enter as Gboard's bottom row (its own

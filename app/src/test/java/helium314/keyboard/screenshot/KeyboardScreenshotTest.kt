@@ -39,6 +39,7 @@ import helium314.keyboard.latin.dictation.SensorUse
 import helium314.keyboard.latin.dictation.SensorUseDialog
 import helium314.keyboard.latin.dictionary.Dictionary
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.personalization.Phrase
 import helium314.keyboard.latin.suggestions.SuggestionStripView
 import helium314.keyboard.latin.utils.ResourceUtils
 import helium314.keyboard.latin.utils.ToolbarKey
@@ -176,6 +177,51 @@ class KeyboardScreenshotTest : ScreenshotBase() {
         )
         inputView!!.findViewById<SuggestionStripView>(R.id.suggestion_strip_view).setSuggestions(words, false)
     }) { Keyboard() }
+
+    // Point 73: the next word, then the user's usual phrase over the two other places, as HeliBoard's strip lays its words
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/0c60dff/app/src/main/java/helium314/keyboard/latin/suggestions/SuggestionStripLayoutHelper.java
+    private fun phraseWords(phrase: String?): SuggestedWords {
+        val main = Dictionary.PhonyDictionary(Dictionary.TYPE_MAIN)
+        val infos = (listOf("you", "the", "a") + listOfNotNull(phrase)).map { SuggestedWordInfo(it, "", 0, SuggestedWordInfo.KIND_PREDICTION, main, 0, 0) }
+        val words = SuggestedWords(ArrayList(infos.take(3)), null, null, false, false, false, SuggestedWords.INPUT_STYLE_PREDICTION, 0)
+        if (phrase != null) words.mPhraseInfo = infos.last().apply { mPhrase = Phrase(listOf("call"), phrase.split(" "), 3, 1) }
+        return words
+    }
+
+    private val strip get() = inputView!!.findViewById<SuggestionStripView>(R.id.suggestion_strip_view)
+
+    // https://github.com/HeliBorg/HeliBoard/blob/main/app/src/test/java/helium314/keyboard/InputTest.kt#InputTest
+    @Test
+    fun phrase() = captureMultiDevice("keyboard_phrase", window = true, interact = {
+        strip.setSuggestions(phraseWords("you back tonight"), false)
+    }) { Keyboard() }
+
+    // The words shown, each with its width, from the bar laid out in the window
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/0c60dff/app/src/main/java/helium314/keyboard/latin/suggestions/SuggestionStripLayoutHelper.java
+    private fun shownWords(phrase: String?): List<Pair<String, Int>> {
+        strip.setSuggestions(phraseWords(phrase), false)
+        settle(false)
+        return strip.allViews.filterIsInstance<TextView>()
+            .filter { it.isShown && it.width > 0 && it.tag != null && it.text.isNotEmpty() }.map { it.text.toString() to it.width }.toList()
+    }
+
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/0c60dff/app/src/main/java/helium314/keyboard/latin/suggestions/SuggestionStripLayoutHelper.java
+    @Test
+    fun phraseTakesTwoPlacesAndDropsItsLastWords() {
+        RuntimeEnvironment.setQualifiers("w411dp-h914dp-420dpi")
+        draw(plain = false, dark = false, held = false) { Keyboard() }
+        val plain = shownWords(null)
+        assertEquals(listOf("the", "you", "a"), plain.map { it.first }) // the best word in the middle, as before the phrases
+        val short = shownWords("you back")
+        assertEquals(listOf("you", "you back"), short.map { it.first })
+        assertEquals(2f, short[1].second.toFloat() / short[0].second, 0.1f)
+        assertEquals(plain[0].second.toFloat(), short[0].second.toFloat(), 2f)
+        // too long for two places: its last words go, never its size
+        val long = shownWords("wonderful evening everyone tomorrow afternoon").last().first
+        assertTrue(long, "wonderful evening everyone tomorrow afternoon".startsWith(long) && long.split(" ").size in 2..4)
+        // two words that do not fit: the bar as without a phrase
+        assertEquals(plain, shownWords("internationalisation counterrevolutionaries"))
+    }
 
     // A number, a phone, a password and a URL field: the layout and the bar LatinIME makes for each type, the field started
     // as InputLogicTest's setInputType does

@@ -39,12 +39,15 @@ import kotlinx.coroutines.withContext
  * of the personal dictionary and keeps its rows that have a shortcut).
  */
 @Composable
-fun DeleteLearnedWordsDialog(onDismissRequest: () -> Unit) {
+fun DeleteLearnedWordsDialog(onDeleted: () -> Unit = {}, onDismissRequest: () -> Unit) {
     val ctx = LocalContext.current
     var alsoPersonal by remember { mutableStateOf(false) }
     ThreeButtonAlertDialog(
         onDismissRequest = onDismissRequest,
-        onConfirmed = { deleteLearnedWords(ctx.applicationContext, alsoPersonal) },
+        onConfirmed = {
+            deleteLearnedWords(ctx.applicationContext, alsoPersonal)
+            onDeleted()
+        },
         confirmButtonText = stringResource(R.string.delete),
         title = { Text(stringResource(R.string.delete_learned_words)) },
         content = {

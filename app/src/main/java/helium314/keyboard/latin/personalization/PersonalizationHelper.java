@@ -62,7 +62,7 @@ public class PersonalizationHelper {
                     }
                 }
             }
-            sLangUserHistoryDictCache.clear();
+            // Keyboard: the emptied dictionaries stay in the cache, so the settings' page and the typing keep the same one
             final File filesDir = context.getFilesDir();
             if (filesDir == null) {
                 Log.e(TAG, "context.getFilesDir() returned null.");

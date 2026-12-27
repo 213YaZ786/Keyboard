@@ -175,8 +175,23 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator) {
         // Keyboard: the best emoji in the slot drawn at the right end of the strip, as Gboard's
         moveEmojiToLastSlot(suggestionsList, lastSlotIndex(inputStyle, typedWordInfo, Settings.getValues().mGestureFloatingPreviewTextEnabled))
         val isTypedWordValid = firstOccurrenceOfTypedWordInSuggestions > -1 || (!resultsArePredictions && !allowsToBeAutoCorrected)
-        return SuggestedWords(suggestionsList, suggestionResults.mRawSuggestions, typedWordInfo,
+        val suggestedWords = SuggestedWords(suggestionsList, suggestionResults.mRawSuggestions, typedWordInfo,
             isTypedWordValid, hasAutoCorrection || correctToCapitalizedWord, false, inputStyle, sequenceNumber)
+        if (typedWordString.isEmpty() && resultsArePredictions && suggestionsList.isNotEmpty())
+            suggestedWords.mPhraseInfo = getPhraseSuggestion(ngramContext, settingsValuesForSuggestion, capsMode)
+        return suggestedWords
+    }
+
+    // Keyboard: a usual phrase after the next word's suggestions, on the same background thread, never in an incognito,
+    // password or no-learning field (mSuggestPhrases); not cached, it goes as soon as it is forgotten
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/0c60dff/app/src/main/java/helium314/keyboard/latin/Suggest.kt#getNextWordSuggestions
+    // not ported: getNextWordSuggestions (in app/src/main/java/helium314/keyboard/latin/Suggest.kt#getNextWordSuggestions)
+    private fun getPhraseSuggestion(ngramContext: NgramContext, settingsValuesForSuggestion: SettingsValuesForSuggestion,
+                                    capsMode: CapsMode): SuggestedWordInfo? {
+        if (!Settings.getValues().mSuggestPhrases) return null
+        val wordInfo = mDictionaryFacilitator.getPhraseSuggestion(ngramContext, settingsValuesForSuggestion) ?: return null
+        val locale = wordInfo.mSourceDict.mLocale ?: mDictionaryFacilitator.mainLocale
+        return capitalizeAndAddTrailingSingleQuotes(wordInfo, locale, capsMode, 0).also { it.mPhrase = wordInfo.mPhrase }
     }
 
     // returns [allowsToBeAutoCorrected, hasAutoCorrection]

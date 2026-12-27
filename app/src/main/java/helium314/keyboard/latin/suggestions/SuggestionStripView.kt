@@ -57,6 +57,8 @@ import helium314.keyboard.latin.common.Colors
 import helium314.keyboard.latin.common.Constants
 import helium314.keyboard.latin.common.prefersDarkGlass
 import helium314.keyboard.latin.define.DebugFlags
+import helium314.keyboard.latin.personalization.Phrase
+import helium314.keyboard.latin.personalization.UserHistoryDictionary
 import helium314.keyboard.latin.settings.DebugSettings
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
@@ -352,6 +354,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         startIndexOfMoreSuggestions = layoutHelper.layoutAndReturnStartIndexOfMoreSuggestions(
             context, suggestedWords, suggestionsStrip, this
         )
+        countPhrase()
         isExternalSuggestionVisible = false
         updateKeys()
         // Keyboard: no swap of the tools and the suggestions in the Glass bar (iOS 26's bar keeps its place): the pinned keys,
@@ -676,7 +679,23 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             val wordInfo = suggestedWords.getInfo(tag)
             listener.pickSuggestionManually(wordInfo)
         }
+        if (tag is SuggestedWordInfo) listener.pickSuggestionManually(tag) // Keyboard: the phrase
     }
+
+    // Keyboard: a phrase counts once each time it comes into the bar, not each time the bar is laid out again
+    private var shownPhrase: Phrase? = null
+
+    // Mozc's MaybeRemoveUnselectedHistory counts there (UserPhrases.shown); the views' tags as onClick reads them
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/0c60dff/app/src/main/java/helium314/keyboard/latin/suggestions/SuggestionStripView.kt#removeSuggestion
+    private fun countPhrase() {
+        val wordView = wordViews.firstOrNull { it.parent === suggestionsStrip && it.tag is SuggestedWordInfo }
+        val info = wordView?.tag as? SuggestedWordInfo
+        val word = info?.mPhrase
+        if (word != null && word != shownPhrase) info.phrases?.shown(word)
+        shownPhrase = word
+    }
+
+    private val SuggestedWordInfo.phrases get() = (mSourceDict as? UserHistoryDictionary)?.phrases
 
     override fun onLongClick(view: View): Boolean {
         if (view.tag is ToolbarKey) {
@@ -789,6 +808,13 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     private fun removeSuggestion(wordView: TextView) {
         // Keyboard: the word of the suggestion, not the text on screen (an unknown typed word shows in quotes)
         val tag = wordView.tag
+        if (tag is SuggestedWordInfo) { // Keyboard: the phrase alone goes, its words stay
+            tag.mPhrase?.let { tag.phrases?.remove(it) }
+            suggestedWords.mPhraseInfo = null
+            setSuggestions(suggestedWords, direction != 1)
+            suggestionsStrip.isVisible = true
+            return
+        }
         val word = if (tag is Int && tag < suggestedWords.size()) suggestedWords.getInfo(tag).word else wordView.text.toString()
         listener.removeSuggestion(word)
         moreSuggestionsView.dismissPopupKeysPanel()
@@ -804,6 +830,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             suggestedWordInfos, suggestedWords.mRawSuggestions, suggestedWords.typedWordInfo, suggestedWords.mTypedWordValid,
             suggestedWords.mWillAutoCorrect, suggestedWords.mIsObsoleteSuggestions, suggestedWords.mInputStyle, suggestedWords.mSequenceNumber
         )
+        newSuggestedWords.mPhraseInfo = suggestedWords.mPhraseInfo?.takeIf { word !in it.word.split(" ") }
         setSuggestions(newSuggestedWords, direction != 1)
         suggestionsStrip.isVisible = true
 

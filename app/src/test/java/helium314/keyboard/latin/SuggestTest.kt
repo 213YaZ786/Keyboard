@@ -622,6 +622,22 @@ class SuggestTest {
         )
     }
 
+    // Keyboard: point 73, a phrase beside the next word alone, never in an incognito field
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/0c60dff/app/src/main/java/helium314/keyboard/latin/Suggest.kt#getNextWordSuggestions
+    @Test fun `a phrase comes with the next word, not while typing nor in incognito`() {
+        try {
+            phraseSuggestion = suggestion("vais bien merci", 100)
+            nextWordSuggestions = suggestionResults(listOf(suggestion("vais", 100)))
+            tapTypingSuggestions = suggestionResults(listOf(suggestion("va", 100)))
+            assertEquals("vais bien merci", getSuggestedWords(false, "", CapsMode.OFF).mPhraseInfo?.mWord)
+            assertEquals(null, getSuggestedWords(false, "v", CapsMode.OFF).mPhraseInfo)
+            latinIME.prefs().edit(commit = true) { putBoolean(Settings.PREF_ALWAYS_INCOGNITO_MODE, true) }
+            assertEquals(null, getSuggestedWords(false, "", CapsMode.OFF).mPhraseInfo)
+        } finally {
+            phraseSuggestion = null
+        }
+    }
+
     // Keyboard: Gboard shows the emoji matching the typed word in the strip's last slot
     // https://www.androidheadlines.com/2020/10/updated-gboard-app-shows-an-extra-emoji-in-the-suggestion-strip.html
     @Test fun `low scored emoji goes to the last slot of the strip, never to the first two`() {
@@ -712,6 +728,7 @@ private var currentTypingLocale = Locale.ENGLISH
 private var tapTypingSuggestions = suggestionResults(emptyList())
 private var glideTypingSuggestions = suggestionResults(emptyList())
 private var nextWordSuggestions = suggestionResults(emptyList())
+private var phraseSuggestion: SuggestedWordInfo? = null
 
 fun suggestion(word: String, score: Int, locale: Locale = currentTypingLocale, shortcut: Boolean = false) =
     SuggestedWordInfo(
@@ -750,6 +767,10 @@ class ShadowFacilitator {
         composedData.mTypedWord.isEmpty() -> nextWordSuggestions
         else -> tapTypingSuggestions
     }
+    // Keyboard: point 73, answered as getSuggestionResults above
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/0c60dff/app/src/main/java/helium314/keyboard/latin/DictionaryFacilitatorImpl.kt
+    @Implementation
+    fun getPhraseSuggestion(ngramContext: NgramContext, settingsValuesForSuggestion: SettingsValuesForSuggestion): SuggestedWordInfo? = phraseSuggestion
 }
 
 private class TestDict(locale: Locale) : Dictionary(TYPE_MAIN, locale) {

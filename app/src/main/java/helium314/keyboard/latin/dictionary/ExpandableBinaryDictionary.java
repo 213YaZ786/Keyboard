@@ -7,6 +7,7 @@
 package helium314.keyboard.latin.dictionary;
 
 import android.content.Context;
+import android.os.SystemClock;
 import helium314.keyboard.latin.NgramContext;
 import helium314.keyboard.latin.define.DebugFlags;
 import helium314.keyboard.latin.utils.Log;
@@ -22,6 +23,7 @@ import helium314.keyboard.latin.common.FileUtils;
 import helium314.keyboard.latin.define.DecoderSpecificConstants;
 import helium314.keyboard.latin.makedict.DictionaryHeader;
 import helium314.keyboard.latin.makedict.FormatSpec;
+import helium314.keyboard.latin.makedict.NgramProperty;
 import helium314.keyboard.latin.makedict.WordProperty;
 import helium314.keyboard.latin.settings.SettingsValuesForSuggestion;
 import helium314.keyboard.latin.utils.AsyncResultHolder;
@@ -30,6 +32,7 @@ import helium314.keyboard.latin.utils.ExecutorUtils;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -294,8 +297,20 @@ abstract public class ExpandableBinaryDictionary extends Dictionary {
                 if (DEBUG) {
                     Log.i(TAG, "Cannot remove unigram entry: " + word);
                 }
+            } else if (erasesRemovedWords()) {
+                binaryDictionary.flushWithGC();
             }
         });
+    }
+
+    /**
+     * Whether a removed word leaves the file at once with every n-gram that held it: until the next GC they stay there,
+     * and come back with the word when it is typed again.
+     */
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/0c60dff/app/src/main/java/helium314/keyboard/latin/dictionary/ExpandableBinaryDictionary.java#runGCIfRequiredLocked
+    // not ported: runGCIfRequiredLocked (in app/src/main/java/helium314/keyboard/latin/dictionary/ExpandableBinaryDictionary.java#runGCIfRequiredLocked)
+    protected boolean erasesRemovedWords() {
+        return false;
     }
 
     /**
@@ -601,5 +616,91 @@ abstract public class ExpandableBinaryDictionary extends Dictionary {
         });
         // TODO: Figure out the best timeout duration for this API.
         return result.get(DEFAULT_WORD_PROPERTIES_FOR_SYNC, TIMEOUT_FOR_READ_OPS_IN_MILLISECONDS);
+    }
+
+    /**
+     * The same content for a page that waits for it, on a background thread: null when the
+     * dictionary could not be read in time, never an empty array. The caller's own thread reads,
+     * so a dictionary still being loaded is waited for.
+     */
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/0c60dff/app/src/main/java/helium314/keyboard/latin/dictionary/ExpandableBinaryDictionary.java#getWordPropertiesForSyncing
+    @Nullable
+    public WordProperty[] getWordPropertiesForSyncing(final long timeoutInMilliseconds) {
+        reloadDictionaryIfRequired();
+        final long deadline = SystemClock.elapsedRealtime() + timeoutInMilliseconds;
+        try {
+            while (mLock.readLock().tryLock(Math.max(0, deadline - SystemClock.elapsedRealtime()),
+                    TimeUnit.MILLISECONDS)) {
+                try {
+                    final BinaryDictionary binaryDictionary = getBinaryDictionary();
+                    if (binaryDictionary != null) {
+                        final ArrayList<WordProperty> wordPropertyList = new ArrayList<>();
+                        int token = 0;
+                        do {
+                            final BinaryDictionary.GetNextWordPropertyResult nextWordPropertyResult =
+                                    binaryDictionary.getNextWordProperty(token);
+                            wordPropertyList.add(nextWordPropertyResult.mWordProperty);
+                            token = nextWordPropertyResult.mNextToken;
+                        } while (token != 0 && SystemClock.elapsedRealtime() < deadline);
+                        return token == 0 ? wordPropertyList.toArray(new WordProperty[0]) : null;
+                    }
+                } finally {
+                    mLock.readLock().unlock();
+                }
+                if (SystemClock.elapsedRealtime() >= deadline) return null;
+                Thread.sleep(TIMEOUT_FOR_READ_OPS_IN_MILLISECONDS / 10);
+            }
+        } catch (final InterruptedException e) {
+            Log.e(TAG, "Interrupted tryLock() in getWordPropertiesForSyncing().", e);
+        }
+        return null;
+    }
+
+    /** One word with its n-grams; null when it is not there or the lock is not free in time. */
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/0c60dff/app/src/main/java/helium314/keyboard/latin/dictionary/ExpandableBinaryDictionary.java#getMaxFrequencyOfExactMatches
+    // not ported: getMaxFrequencyOfExactMatches (in app/src/main/java/helium314/keyboard/latin/dictionary/ExpandableBinaryDictionary.java#getMaxFrequencyOfExactMatches)
+    @Nullable
+    public WordProperty getWordProperty(final String word, final long timeoutInMilliseconds) {
+        reloadDictionaryIfRequired();
+        boolean lockAcquired = false;
+        try {
+            lockAcquired = mLock.readLock().tryLock(timeoutInMilliseconds, TimeUnit.MILLISECONDS);
+            if (lockAcquired) {
+                if (mBinaryDictionary == null || !mBinaryDictionary.isInDictionary(word)) {
+                    return null;
+                }
+                return mBinaryDictionary.getWordProperty(word, false /* isBeginningOfSentence */);
+            }
+        } catch (final InterruptedException e) {
+            Log.e(TAG, "Interrupted tryLock() in getWordProperty().", e);
+        } finally {
+            if (lockAcquired) {
+                mLock.readLock().unlock();
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Dynamically remove n-gram entries from the dictionary, their words stay.
+     */
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/0c60dff/app/src/main/java/helium314/keyboard/latin/dictionary/ExpandableBinaryDictionary.java#removeUnigramEntryDynamically
+    // not ported: removeUnigramEntryDynamically (in app/src/main/java/helium314/keyboard/latin/dictionary/ExpandableBinaryDictionary.java#removeUnigramEntryDynamically)
+    public void removeNgramEntriesDynamically(final List<NgramProperty> ngrams) {
+        reloadDictionaryIfRequired();
+        asyncExecuteTaskWithWriteLock(() -> {
+            final BinaryDictionary binaryDictionary = getBinaryDictionary();
+            if (binaryDictionary == null) {
+                return;
+            }
+            runGCIfRequiredLocked(true /* mindsBlockByGC */);
+            for (final NgramProperty ngram : ngrams) {
+                if (!binaryDictionary.removeNgramEntry(ngram.mNgramContext, ngram.mTargetWord.mWord)) {
+                    if (DEBUG) {
+                        Log.i(TAG, "Cannot remove n-gram entry: " + ngram.mTargetWord.mWord);
+                    }
+                }
+            }
+        });
     }
 }

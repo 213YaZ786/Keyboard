@@ -246,9 +246,29 @@
     <string name="egg_taps_countdown">{count, plural, =1 {# step away} other {# steps away}}</string>
     <!-- Keyboard: Settings > Advanced > Text correction, Delete learned words -->
     <string name="delete_learned_words">Delete learned words</string>
-    <string name="delete_learned_words_message">The words learned from your typing will be deleted.</string>
+    <string name="delete_learned_words_message">The words and phrases learned from your typing will be deleted.</string>
     <string name="delete_learned_words_personal">Also the words of the personal dictionary</string>
     <string name="learned_words_deleted">Deleted</string>
+    <!-- Keyboard: a language's personal dictionary, its three parts: the words and the phrases learned, the saved words -->
+    <string name="learned_part">Learned</string>
+    <string name="phrases_part">Phrases</string>
+    <string name="saved_part">Saved</string>
+    <string name="learn_as_i_type">Learn as I type</string>
+    <string name="learn_as_i_type_summary">Never in a private field</string>
+    <string name="suggest_phrases">Suggest phrases</string>
+    <string name="suggest_phrases_summary">After three uses</string>
+    <string name="never_learn_apps">Apps never learned from</string>
+    <string name="never_learn_apps_empty">No app</string>
+    <string name="learned_words_empty">No word learned yet</string>
+    <string name="learned_phrases_empty">No phrase learned yet</string>
+    <string name="learning_off">Learning is off</string>
+    <string name="learned_words_unread">Could not read the learned words</string>
+    <string name="try_again">Try again</string>
+    <string name="used_today">Used today</string>
+    <string name="used_yesterday">Used yesterday</string>
+    <!-- %s is a day, "24 December" -->
+    <string name="used_on">Used %s</string>
+    <string name="forget_all">Forget all</string>
     <!-- Keyboard: Settings > Appearance, the suite's switch between glass and stock Material You -->
     <string name="glass_effects">Glass effects</string>
     <!-- Keyboard: the stop button of dictation -->

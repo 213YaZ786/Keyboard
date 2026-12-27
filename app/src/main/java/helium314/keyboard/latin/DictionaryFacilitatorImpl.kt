@@ -30,6 +30,7 @@ import helium314.keyboard.latin.dictionary.ExpandableBinaryDictionary
 import helium314.keyboard.latin.dictionary.UserBinaryDictionary
 import helium314.keyboard.latin.permissions.PermissionsUtil
 import helium314.keyboard.latin.personalization.UserHistoryDictionary
+import helium314.keyboard.latin.personalization.UserPhrases
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.settings.SettingsValuesForSuggestion
 import helium314.keyboard.latin.utils.JniUtils
@@ -674,6 +675,27 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
             }
         }
         return suggestions
+    }
+
+    // Mozc's chain over the history of the language being written first (UserPhrases); a word blacklisted, unsupported or
+    // refused as offensive ends it, as in getSuggestions above and in addWordToUserHistory
+    // https://raw.githubusercontent.com/HeliBorg/HeliBoard/0c60dff/app/src/main/java/helium314/keyboard/latin/DictionaryFacilitatorImpl.kt#getSuggestions
+    // not ported: getSuggestions (in app/src/main/java/helium314/keyboard/latin/DictionaryFacilitatorImpl.kt#getSuggestions)
+    override fun getPhraseSuggestion(
+        ngramContext: NgramContext, settingsValuesForSuggestion: SettingsValuesForSuggestion
+    ): SuggestedWordInfo? {
+        val preferred = currentlyPreferredDictionaryGroup
+        for (dictGroup in listOf(preferred) + dictionaryGroups.filter { it !== preferred }) {
+            val dictionary = dictGroup.getSubDict(Dictionary.TYPE_USER_HISTORY) as? UserHistoryDictionary ?: continue
+            val mainDict = dictGroup.getDict(Dictionary.TYPE_MAIN)
+            val phrase = dictionary.phrases.phraseAfter(ngramContext, UserPhrases.TIMEOUT / dictionaryGroups.size) { word ->
+                !isBlacklisted(word) && !isBlacklisted(word.lowercase(dictGroup.locale)) && !SupportedEmojis.isUnsupported(word)
+                    && !(settingsValuesForSuggestion.mBlockPotentiallyOffensive && mainDict?.getFrequency(word) == 0)
+            } ?: continue
+            return SuggestedWordInfo(phrase.text, phrase.key.joinToString(" "), 0, SuggestedWordInfo.KIND_PREDICTION,
+                dictionary, SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE).also { it.mPhrase = phrase }
+        }
+        return null
     }
 
     // Spell checker is using this, and has its own instance of DictionaryFacilitatorImpl,

@@ -47,6 +47,7 @@ import androidx.core.content.edit
 import helium314.keyboard.keyboard.internal.PopupKeySpec
 import helium314.keyboard.settings.preferences.SliderPreference
 import helium314.keyboard.settings.preferences.TextInputPreference
+import java.text.NumberFormat
 
 @Composable
 fun TextCorrectionScreen(
@@ -61,6 +62,7 @@ fun TextCorrectionScreen(
     val suggestionsEnabled = suggestionsVisible && prefs.getBoolean(Settings.PREF_SHOW_SUGGESTIONS, Defaults.PREF_SHOW_SUGGESTIONS)
     // Keyboard: free glide typing (latin/gesture) works without Google's library
     val gestureEnabled = FreeGlide.AVAILABLE && prefs.getBoolean(Settings.PREF_GESTURE_INPUT, Defaults.PREF_GESTURE_INPUT)
+    val learning = prefs.getBoolean(Settings.PREF_KEY_USE_PERSONALIZED_DICTS, Defaults.PREF_KEY_USE_PERSONALIZED_DICTS)
     val items = listOf(
         SettingsWithoutKey.EDIT_PERSONAL_DICTIONARY,
         R.string.settings_category_correction,
@@ -88,6 +90,8 @@ fun TextCorrectionScreen(
         if (suggestionsEnabled || autocorrectEnabled) Settings.PREF_SUGGEST_EMOJIS else null,
         if (suggestionsEnabled || autocorrectEnabled) Settings.PREF_INLINE_EMOJI_SEARCH else null,
         Settings.PREF_KEY_USE_PERSONALIZED_DICTS,
+        if (learning) Settings.PREF_NEVER_LEARN_APPS else null, // Keyboard: point 72
+        if (learning) Settings.PREF_SUGGEST_PHRASES else null, // Keyboard: point 73
         Settings.PREF_BIGRAM_PREDICTIONS,
         Settings.PREF_SUGGEST_PUNCTUATION,
         if (prefs.getBoolean(Settings.PREF_SUGGEST_PUNCTUATION, Defaults.PREF_SUGGEST_PUNCTUATION))
@@ -95,7 +99,7 @@ fun TextCorrectionScreen(
         Settings.PREF_SUGGEST_CLIPBOARD_CONTENT,
         Settings.PREF_USE_CONTACTS,
         Settings.PREF_USE_APPS,
-        if (prefs.getBoolean(Settings.PREF_KEY_USE_PERSONALIZED_DICTS, Defaults.PREF_KEY_USE_PERSONALIZED_DICTS))
+        if (learning)
             Settings.PREF_ADD_TO_PERSONAL_DICTIONARY else null,
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
             Settings.PREF_SPELLCHECK_SUGGEST else null,
@@ -108,6 +112,34 @@ fun TextCorrectionScreen(
         title = stringResource(R.string.settings_screen_correction),
         settings = items
     )
+}
+
+/** The learning's switch and its warning, on this page and, under its own [name], on a language's learned words. */
+// https://raw.githubusercontent.com/HeliBorg/HeliBoard/0c60dff/app/src/main/java/helium314/keyboard/settings/screens/TextCorrectionScreen.kt#createCorrectionSettings
+// not ported: createCorrectionSettings (in app/src/main/java/helium314/keyboard/settings/screens/TextCorrectionScreen.kt#createCorrectionSettings)
+@Composable
+fun PersonalizedDictsPreference(name: String, description: String?) {
+    var showConfirmDialog by rememberSaveable { mutableStateOf(false) }
+    SwitchPreference(
+        name = name,
+        description = description,
+        key = Settings.PREF_KEY_USE_PERSONALIZED_DICTS,
+        default = Defaults.PREF_KEY_USE_PERSONALIZED_DICTS,
+        allowCheckedChange = {
+            showConfirmDialog = !it
+            it
+        }
+    )
+    if (showConfirmDialog) {
+        val prefs = LocalContext.current.prefs()
+        ConfirmationDialog(
+            onDismissRequest = { showConfirmDialog = false },
+            onConfirmed = {
+                prefs.edit { putBoolean(Settings.PREF_KEY_USE_PERSONALIZED_DICTS, false) }
+            },
+            content = { Text(stringResource(R.string.disable_personalized_dicts_message)) }
+        )
+    }
 }
 
 fun createCorrectionSettings(context: Context) = listOf(
@@ -226,25 +258,24 @@ fun createCorrectionSettings(context: Context) = listOf(
     },
     Setting(context, Settings.PREF_KEY_USE_PERSONALIZED_DICTS,
         R.string.use_personalized_dicts, R.string.use_personalized_dicts_summary
-    ) { setting ->
-        var showConfirmDialog by rememberSaveable { mutableStateOf(false) }
-        SwitchPreference(setting, Defaults.PREF_KEY_USE_PERSONALIZED_DICTS,
-            allowCheckedChange = {
-                showConfirmDialog = !it
-                it
-            }
-        )
-        if (showConfirmDialog) {
-            val prefs = LocalContext.current.prefs()
-            ConfirmationDialog(
-                onDismissRequest = { showConfirmDialog = false },
-                onConfirmed = {
-                    prefs.edit { putBoolean(setting.key, false) }
-                },
-                content = { Text(stringResource(R.string.disable_personalized_dicts_message)) }
-            )
+    ) {
+        PersonalizedDictsPreference(it.title, it.description)
+    },
+    // Keyboard: point 72, a row opening the list of the apps, as EDIT_PERSONAL_DICTIONARY above
+    Setting(context, Settings.PREF_NEVER_LEARN_APPS, R.string.never_learn_apps) {
+        val count = LocalContext.current.prefs()
+            .getStringSet(Settings.PREF_NEVER_LEARN_APPS, Defaults.PREF_NEVER_LEARN_APPS)!!.size
+        Preference(
+            name = it.title,
+            onClick = { SettingsDestination.navigateTo(SettingsDestination.NeverLearn) },
+        ) {
+            Text(NumberFormat.getIntegerInstance().format(count))
+            NextScreenIcon()
         }
-
+    },
+    // Keyboard: point 73
+    Setting(context, Settings.PREF_SUGGEST_PHRASES, R.string.suggest_phrases, R.string.suggest_phrases_summary) {
+        SwitchPreference(it, Defaults.PREF_SUGGEST_PHRASES)
     },
     Setting(context, Settings.PREF_BIGRAM_PREDICTIONS,
         R.string.bigram_prediction, R.string.bigram_prediction_summary
